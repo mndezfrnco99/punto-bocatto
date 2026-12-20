@@ -87,13 +87,22 @@ function MenuPageInner() {
             <span className="font-bold text-xs md:text-sm tracking-wider hidden md:block">VOLVER AL INICIO</span>
           </Link>
 
-          {/* Centro: logo clicable + hojitas */}
+          {/* Centro: logo completo en mobile, texto + hojita en desktop */}
           <Link
             href="/"
-            className="flex items-center justify-center gap-1.5 md:gap-2 text-lg md:text-2xl font-serif font-bold text-center hover:text-white transition-colors"
+            className="flex items-center justify-center hover:opacity-90 transition-opacity"
           >
-            <span>PUNTO BOCATTO</span>
-            <VaporIcon className="h-7 w-3.5 md:h-10 md:w-5 text-[#FDF6E3]" />
+            {/* Mobile: logo completo (imagen) */}
+            <img
+              src="/logo-pb-crema.png"
+              alt="Punto Bocatto"
+              className="h-10 w-auto md:hidden"
+            />
+            {/* Desktop: texto + hojita */}
+            <span className="hidden md:flex items-center gap-2 text-2xl font-serif font-bold text-center hover:text-white transition-colors">
+              PUNTO BOCATTO
+              <VaporIcon className="h-10 w-5 text-[#FDF6E3]" />
+            </span>
           </Link>
 
           {/* Derecha: carrito */}

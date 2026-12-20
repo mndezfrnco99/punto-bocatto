@@ -35,20 +35,25 @@ export default function Home() {
     <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 flex flex-col">
 
       {/* --- BARRA SUPERIOR (Top Bar) --- */}
-      <div className="bg-[#4A5D23] text-[#FDF6E3] text-xs py-2 px-4">
-        <div className="max-w-7xl mx-auto grid grid-cols-3 items-center">
-          <div className="flex items-center justify-start gap-2">
-            <MapPin size={14} />
-            <span className="truncate">San Martín y Urquiza - Punto Bocatto</span>
+      <div className="bg-[#4A5D23] text-[#FDF6E3] text-[10px] sm:text-xs py-2 px-4">
+        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-3 items-center gap-2">
+          {/* Izquierda: ubicación */}
+          <div className="flex items-center justify-start gap-1.5 min-w-0">
+            <MapPin size={12} className="shrink-0" />
+            <span className="truncate">San Martín y Urquiza</span>
           </div>
+
+          {/* Centro: horario (solo en tablet/desktop) */}
           <div className="hidden md:flex items-center justify-center gap-2">
-            <Clock size={14} />
+            <Clock size={14} className="shrink-0" />
             <span className="truncate">Todos los días de 7:30 a 14hs • 17:30 a 23:30hs</span>
           </div>
-          <div className="flex items-center justify-end gap-4">
+
+          {/* Derecha: idioma + instagram */}
+          <div className="flex items-center justify-end gap-3">
             <span className="cursor-pointer hover:text-white font-semibold">ES</span>
             <a href="https://www.instagram.com/punto.bocatto" target="_blank" rel="noopener noreferrer">
-              <InstagramIcon size={16} className="cursor-pointer hover:text-white transition-colors" />
+              <InstagramIcon size={14} className="cursor-pointer hover:text-white transition-colors" />
             </a>
           </div>
         </div>
