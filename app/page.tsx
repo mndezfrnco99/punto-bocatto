@@ -36,25 +36,28 @@ export default function Home() {
 
       {/* --- BARRA SUPERIOR (Top Bar) --- */}
       <div className="bg-[#4A5D23] text-[#FDF6E3] text-[10px] sm:text-xs py-2 px-4">
-        <div className="max-w-7xl mx-auto grid grid-cols-2 md:grid-cols-3 items-center gap-2">
-          {/* Izquierda: ubicación */}
-          <div className="flex items-center justify-start gap-1.5 min-w-0">
-            <MapPin size={12} className="shrink-0" />
-            <span className="truncate">San Martín y Urquiza</span>
+        <div className="max-w-7xl mx-auto flex flex-col md:grid md:grid-cols-3 items-center gap-1 md:gap-2">
+          {/* Fila 1: ubicación + ES/IG (en desktop el centro es el horario) */}
+          <div className="w-full flex items-center justify-between md:contents">
+            <div className="flex items-center justify-start gap-1.5 min-w-0">
+              <MapPin size={12} className="shrink-0" />
+              <span className="truncate">San Martín y Urquiza</span>
+            </div>
+            <div className="hidden md:flex items-center justify-center gap-2">
+              <Clock size={14} className="shrink-0" />
+              <span className="truncate">Todos los días de 7:30 a 14hs • 17:30 a 23:30hs</span>
+            </div>
+            <div className="flex items-center justify-end gap-3">
+              <span className="cursor-pointer hover:text-white font-semibold">ES</span>
+              <a href="https://www.instagram.com/punto.bocatto" target="_blank" rel="noopener noreferrer">
+                <InstagramIcon size={14} className="cursor-pointer hover:text-white transition-colors" />
+              </a>
+            </div>
           </div>
-
-          {/* Centro: horario (solo en tablet/desktop) */}
-          <div className="hidden md:flex items-center justify-center gap-2">
-            <Clock size={14} className="shrink-0" />
-            <span className="truncate">Todos los días de 7:30 a 14hs • 17:30 a 23:30hs</span>
-          </div>
-
-          {/* Derecha: idioma + instagram */}
-          <div className="flex items-center justify-end gap-3">
-            <span className="cursor-pointer hover:text-white font-semibold">ES</span>
-            <a href="https://www.instagram.com/punto.bocatto" target="_blank" rel="noopener noreferrer">
-              <InstagramIcon size={14} className="cursor-pointer hover:text-white transition-colors" />
-            </a>
+          {/* Fila 2 (solo mobile): horario abreviado */}
+          <div className="md:hidden w-full flex items-center justify-center gap-1.5">
+            <Clock size={12} className="shrink-0" />
+            <span className="truncate">7:30 a 14hs • 17:30 a 23:30hs</span>
           </div>
         </div>
       </div>
@@ -62,7 +65,7 @@ export default function Home() {
       {/* --- HEADER PRINCIPAL --- */}
       <header className="bg-[#FDF6E3] sticky top-0 z-50 shadow-sm border-b border-[#4A5D23]/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-         <div className="grid grid-cols-2 md:grid-cols-3 items-center h-20 md:h-24">
+          <div className="grid grid-cols-2 md:grid-cols-3 items-center h-20 md:h-24">
 
             <nav className="hidden md:flex items-center justify-start space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
               <Link href="/" className="hover:text-[#c2185b] transition-colors">INICIO</Link>
