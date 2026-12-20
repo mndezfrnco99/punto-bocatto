@@ -54,9 +54,8 @@ export default function Home() {
               </a>
             </div>
           </div>
-          {/* Fila 2 (solo mobile): horario alineado con la ubicación */}
+            {/* Fila 2 (solo mobile): horario alineado con la ubicación */}
           <div className="md:hidden w-full flex items-center justify-start gap-1.5">
-            <span className="w-3 shrink-0" aria-hidden="true" />
             <Clock size={12} className="shrink-0" />
             <span className="truncate">Todos los días de 7:30 a 14hs • 17:30 a 23:30hs</span>
           </div>
@@ -68,14 +67,16 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-20 md:h-24">
 
-            {/* Izquierda: nav en desktop, vacío en mobile */}
-            <div className="hidden md:flex items-center space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
-              <Link href="/" className="hover:text-[#c2185b] transition-colors">INICIO</Link>
-              <Link href="/menu" className="hover:text-[#c2185b] transition-colors">NUESTRA CARTA</Link>
+            {/* Izquierda: nav en desktop, espacio vacío en mobile (flex-1) */}
+            <div className="flex-1 flex items-center justify-start">
+              <nav className="hidden md:flex items-center space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
+                <Link href="/" className="hover:text-[#c2185b] transition-colors">INICIO</Link>
+                <Link href="/menu" className="hover:text-[#c2185b] transition-colors">NUESTRA CARTA</Link>
+              </nav>
             </div>
 
-            {/* Centro: logo centrado en el espacio disponible */}
-            <div className="flex-grow flex justify-center">
+            {/* Centro: logo (no se estira, queda centrado) */}
+            <div className="flex-shrink-0 flex items-center justify-center">
               <Link href="/" className="flex items-center gap-1.5 md:gap-2 text-xl md:text-3xl font-serif font-bold text-[#4A5D23] tracking-tighter leading-none">
                 <span className="text-center leading-none">
                   PUNTO<br />BOCATTO
@@ -84,8 +85,8 @@ export default function Home() {
               </Link>
             </div>
 
-            {/* Derecha: NOSOTROS + HACER PEDIDO + carrito */}
-            <div className="flex items-center gap-3 md:gap-6">
+            {/* Derecha: NOSOTROS + HACER PEDIDO + carrito (flex-1 para equilibrar) */}
+            <div className="flex-1 flex items-center justify-end gap-3 md:gap-6">
               <Link href="/nosotros" className="hidden lg:block text-sm font-bold tracking-wider text-[#4A5D23] hover:text-[#c2185b] transition-colors">
                 NOSOTROS
               </Link>
