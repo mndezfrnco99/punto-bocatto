@@ -79,21 +79,21 @@ function MenuPageInner() {
     <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 pb-24">
 
       {/* Header del Menú */}
-      <header className="bg-[#4A5D23] text-[#FDF6E3] py-4 px-4 sticky top-0 z-50 shadow-md">
+      <header className="bg-[#4A5D23] text-[#FDF6E3] py-3 md:py-4 px-4 sticky top-0 z-50 shadow-md">
         <div className="max-w-7xl mx-auto grid grid-cols-3 items-center">
           {/* Izquierda: volver */}
           <Link href="/" className="flex items-center gap-2 hover:text-white transition-colors justify-start">
             <ArrowLeft size={20} />
-            <span className="font-bold text-sm tracking-wider hidden sm:block">VOLVER AL INICIO</span>
+            <span className="font-bold text-xs md:text-sm tracking-wider hidden md:block">VOLVER AL INICIO</span>
           </Link>
 
           {/* Centro: logo clicable + hojitas */}
           <Link
             href="/"
-            className="flex items-center justify-center gap-2 text-2xl font-serif font-bold text-center hover:text-white transition-colors"
+            className="flex items-center justify-center gap-1.5 md:gap-2 text-lg md:text-2xl font-serif font-bold text-center hover:text-white transition-colors"
           >
             <span>PUNTO BOCATTO</span>
-            <VaporIcon className="h-10 w-5 text-[#FDF6E3]" />
+            <VaporIcon className="h-7 w-3.5 md:h-10 md:w-5 text-[#FDF6E3]" />
           </Link>
 
           {/* Derecha: carrito */}

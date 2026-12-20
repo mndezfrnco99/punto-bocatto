@@ -57,27 +57,27 @@ export default function Home() {
       {/* --- HEADER PRINCIPAL --- */}
       <header className="bg-[#FDF6E3] sticky top-0 z-50 shadow-sm border-b border-[#4A5D23]/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-3 items-center h-24">
+         <div className="grid grid-cols-2 md:grid-cols-3 items-center h-20 md:h-24">
 
             <nav className="hidden md:flex items-center justify-start space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
               <Link href="/" className="hover:text-[#c2185b] transition-colors">INICIO</Link>
               <Link href="/menu" className="hover:text-[#c2185b] transition-colors">NUESTRA CARTA</Link>
             </nav>
 
-            <div className="flex items-center justify-center">
-              <Link href="/" className="flex items-center gap-2 text-3xl font-serif font-bold text-[#4A5D23] tracking-tighter leading-none">
+            <div className="flex items-center justify-start md:justify-center">
+              <Link href="/" className="flex items-center gap-1.5 md:gap-2 text-xl md:text-3xl font-serif font-bold text-[#4A5D23] tracking-tighter leading-none">
                 <span className="text-center leading-none">
                   PUNTO<br />BOCATTO
                 </span>
-                <VaporIcon className="h-10 w-5 text-[#4A5D23]" />
+                <VaporIcon className="h-7 w-3.5 md:h-10 md:w-5 text-[#4A5D23]" />
               </Link>
             </div>
 
-            <div className="flex items-center justify-end space-x-6">
+            <div className="flex items-center justify-end gap-3 md:gap-6">
               <Link href="/nosotros" className="hidden lg:block text-sm font-bold tracking-wider text-[#4A5D23] hover:text-[#c2185b] transition-colors">
                 NOSOTROS
               </Link>
-              <Link href="/menu" className="bg-[#4A5D23] text-[#FDF6E3] px-6 py-2 rounded-full text-sm font-bold hover:bg-[#3a4a1b] transition-colors flex items-center gap-2 shadow-md">
+              <Link href="/menu" className="hidden md:flex bg-[#4A5D23] text-[#FDF6E3] px-6 py-2 rounded-full text-sm font-bold hover:bg-[#3a4a1b] transition-colors items-center gap-2 shadow-md">
                 HACER PEDIDO
               </Link>
               <Link href="/carrito" className="text-[#4A5D23] hover:text-[#c2185b] relative">

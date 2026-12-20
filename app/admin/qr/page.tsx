@@ -2,10 +2,13 @@
 
 import { useState } from 'react';
 import { QRCodeCanvas } from 'qrcode.react';
-import { Printer } from 'lucide-react';
+import { Printer, Minus, Plus } from 'lucide-react';
+
+const MAX_MESAS = 50;
 
 export default function AdminQrPage() {
-  const [cantidadMesas, setCantidadMesas] = useState(20);
+  const [cantidadMesas, setCantidadMesas] = useState(1);
+  const [inputValue, setInputValue] = useState('1');
   const [baseUrl, setBaseUrl] = useState(() => {
     if (typeof window !== 'undefined') {
       return window.location.origin;
@@ -13,12 +16,65 @@ export default function AdminQrPage() {
     return 'http://localhost:3000';
   });
 
+  const aplicarCantidad = (valor: string) => {
+    // Si el input queda vacío, no cambiamos cantidadMesas hasta que pierda foco o se apriete +/-.
+    if (valor === '') {
+      setInputValue('');
+      return;
+    }
+    const num = parseInt(valor, 10);
+    if (isNaN(num)) return;
+    const clamped = Math.max(1, Math.min(MAX_MESAS, num));
+    setCantidadMesas(clamped);
+    setInputValue(String(clamped));
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    // Permitir solo dígitos
+    const soloDigitos = e.target.value.replace(/\D/g, '');
+    setInputValue(soloDigitos);
+    if (soloDigitos !== '') {
+      const num = parseInt(soloDigitos, 10);
+      if (!isNaN(num)) {
+        setCantidadMesas(Math.max(1, Math.min(MAX_MESAS, num)));
+      }
+    }
+  };
+
+  const handleBlur = () => {
+    if (inputValue === '') {
+      setInputValue('1');
+      setCantidadMesas(1);
+    } else {
+      const num = parseInt(inputValue, 10);
+      if (isNaN(num) || num < 1) {
+        setInputValue('1');
+        setCantidadMesas(1);
+      } else if (num > MAX_MESAS) {
+        setInputValue(String(MAX_MESAS));
+        setCantidadMesas(MAX_MESAS);
+      }
+    }
+  };
+
+  const sumar = () => {
+    const nueva = Math.min(MAX_MESAS, cantidadMesas + 1);
+    setCantidadMesas(nueva);
+    setInputValue(String(nueva));
+  };
+
+  const restar = () => {
+    const nueva = Math.max(1, cantidadMesas - 1);
+    setCantidadMesas(nueva);
+    setInputValue(String(nueva));
+  };
+
   const mesas = Array.from({ length: cantidadMesas }, (_, i) => i + 1);
 
   return (
     <div>
       <div className="flex justify-between items-center mb-6 flex-wrap gap-4 print:hidden">
-        <h2 className="text-3xl font-serif font-bold text-[#4A5D23]">
+        <h2 className="text-2xl md:text-3xl font-serif font-bold text-[#4A5D23]">
           Códigos QR por Mesa
         </h2>
         <button
@@ -29,24 +85,42 @@ export default function AdminQrPage() {
         </button>
       </div>
 
-      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex gap-4 flex-wrap print:hidden">
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 mb-6 flex flex-col md:flex-row gap-4 print:hidden">
         <div>
           <label
             htmlFor="cantidad-mesas"
             className="block text-sm font-bold text-gray-700 mb-1"
           >
-            Cantidad de mesas
+            Cantidad de mesas (máx. {MAX_MESAS})
           </label>
-          <input
-            id="cantidad-mesas"
-            name="cantidad-mesas"
-            type="number"
-            min="1"
-            max="100"
-            value={cantidadMesas}
-            onChange={(e) => setCantidadMesas(Math.max(1, parseInt(e.target.value) || 1))}
-            className="p-2 border border-gray-300 rounded-lg w-32 text-gray-900 placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
-          />
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={restar}
+              className="p-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 active:bg-gray-200"
+              aria-label="Restar mesa"
+            >
+              <Minus size={18} />
+            </button>
+            <input
+              id="cantidad-mesas"
+              name="cantidad-mesas"
+              type="text"
+              inputMode="numeric"
+              value={inputValue}
+              onChange={handleInputChange}
+              onBlur={handleBlur}
+              className="p-2 border border-gray-300 rounded-lg w-20 text-center text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+            />
+            <button
+              type="button"
+              onClick={sumar}
+              className="p-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-100 active:bg-gray-200"
+              aria-label="Sumar mesa"
+            >
+              <Plus size={18} />
+            </button>
+          </div>
         </div>
         <div className="flex-grow min-w-[250px]">
           <label

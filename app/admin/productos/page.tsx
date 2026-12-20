@@ -156,13 +156,13 @@ export default function AdminProductosPage() {
 
   return (
     <div>
-      <div className="flex justify-between items-center mb-6">
-        <h2 className="text-3xl font-serif font-bold text-[#4A5D23]">
+      <div className="flex justify-between items-center mb-6 flex-wrap gap-3">
+        <h2 className="text-2xl md:text-3xl font-serif font-bold text-[#4A5D23]">
           Productos ({productos.length})
         </h2>
         <button
           onClick={abrirModalNuevo}
-          className="bg-[#4A5D23] text-white px-5 py-2 rounded-full font-bold hover:bg-[#3a4a1b] transition-colors flex items-center gap-2"
+          className="bg-[#4A5D23] text-white px-4 md:px-5 py-2 rounded-full font-bold text-sm md:text-base hover:bg-[#3a4a1b] transition-colors flex items-center gap-2"
         >
           <Plus size={18} /> Nuevo Producto
         </button>
@@ -176,87 +176,158 @@ export default function AdminProductosPage() {
         </p>
       ) : (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-          <table className="w-full">
-            <thead className="bg-[#FDF6E3] border-b border-gray-200">
-              <tr className="text-left text-sm text-gray-700">
-                <th className="p-3">ID</th>
-                <th className="p-3">Nombre</th>
-                <th className="p-3">Categoría</th>
-                <th className="p-3">Precio</th>
-                <th className="p-3">Estado</th>
-                <th className="p-3">Take Away</th>
-                <th className="p-3 text-right">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {productos.map((p) => (
-                <tr
-                  key={p.id}
-                  className="border-b border-gray-100 last:border-0 hover:bg-gray-50"
-                >
-                  <td className="p-3 text-sm text-gray-500">{p.id}</td>
-                  <td className="p-3">
-                    <p className="font-bold text-[#1a1a1a]">{p.nombre}</p>
-                    <p className="text-xs text-gray-500 truncate max-w-xs">
-                      {p.descripcion}
-                    </p>
-                  </td>
-                  <td className="p-3 text-sm text-gray-700">{p.categoria}</td>
-                  <td className="p-3 font-bold text-[#4A5D23]">
-                    ${p.precio}
-                  </td>
-                  <td className="p-3">
-                    <button
-                      onClick={() => toggleDisponible(p)}
-                      className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full transition-colors ${
-                        p.disponible
-                          ? 'bg-green-100 text-green-700 hover:bg-green-200'
-                          : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      }`}
-                    >
-                      {p.disponible ? (
-                        <>
-                          <Eye size={12} /> Disponible
-                        </>
-                      ) : (
-                        <>
-                          <EyeOff size={12} /> Oculto
-                        </>
-                      )}
-                    </button>
-                  </td>
-                  <td className="p-3">
-                    {p.permite_takeaway ? (
-                      <span className="text-xs font-bold px-2 py-1 rounded-full bg-blue-100 text-blue-700">
-                        Sí
-                      </span>
-                    ) : (
-                      <span className="text-xs font-bold px-2 py-1 rounded-full bg-red-100 text-red-700">
-                        No
-                      </span>
-                    )}
-                  </td>
-                  <td className="p-3 text-right">
-                    <div className="flex justify-end gap-2">
-                      <button
-                        onClick={() => abrirModalEditar(p)}
-                        className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                      >
-                        <Edit2 size={16} />
-                      </button>
-                      <button
-                        onClick={() => handleEliminar(p.id)}
-                        disabled={eliminandoId === p.id}
-                        className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
-                      >
-                        <Trash2 size={16} />
-                      </button>
-                    </div>
-                  </td>
+          {/* Vista Desktop: tabla */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full">
+              <thead className="bg-[#FDF6E3] border-b border-gray-200">
+                <tr className="text-left text-sm text-gray-700">
+                  <th className="p-3">ID</th>
+                  <th className="p-3">Nombre</th>
+                  <th className="p-3">Categoría</th>
+                  <th className="p-3">Precio</th>
+                  <th className="p-3">Estado</th>
+                  <th className="p-3">Take Away</th>
+                  <th className="p-3 text-right">Acciones</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {productos.map((p) => (
+                  <tr
+                    key={p.id}
+                    className="border-b border-gray-100 last:border-0 hover:bg-gray-50"
+                  >
+                    <td className="p-3 text-sm text-gray-500">{p.id}</td>
+                    <td className="p-3">
+                      <p className="font-bold text-[#1a1a1a]">{p.nombre}</p>
+                      <p className="text-xs text-gray-500 truncate max-w-xs">
+                        {p.descripcion}
+                      </p>
+                    </td>
+                    <td className="p-3 text-sm text-gray-700">{p.categoria}</td>
+                    <td className="p-3 font-bold text-[#4A5D23]">
+                      ${p.precio}
+                    </td>
+                    <td className="p-3">
+                      <button
+                        onClick={() => toggleDisponible(p)}
+                        className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full transition-colors ${
+                          p.disponible
+                            ? 'bg-green-100 text-green-700 hover:bg-green-200'
+                            : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        }`}
+                      >
+                        {p.disponible ? (
+                          <>
+                            <Eye size={12} /> Disponible
+                          </>
+                        ) : (
+                          <>
+                            <EyeOff size={12} /> Oculto
+                          </>
+                        )}
+                      </button>
+                    </td>
+                    <td className="p-3">
+                      {p.permite_takeaway ? (
+                        <span className="text-xs font-bold px-2 py-1 rounded-full bg-blue-100 text-blue-700">
+                          Sí
+                        </span>
+                      ) : (
+                        <span className="text-xs font-bold px-2 py-1 rounded-full bg-red-100 text-red-700">
+                          No
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-3 text-right">
+                      <div className="flex justify-end gap-2">
+                        <button
+                          onClick={() => abrirModalEditar(p)}
+                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        >
+                          <Edit2 size={16} />
+                        </button>
+                        <button
+                          onClick={() => handleEliminar(p.id)}
+                          disabled={eliminandoId === p.id}
+                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition-colors disabled:opacity-50"
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Vista Mobile: tarjetas apiladas */}
+          <div className="md:hidden divide-y divide-gray-100">
+            {productos.map((p) => (
+              <div key={p.id} className="p-4 flex flex-col gap-3">
+                <div className="flex justify-between items-start gap-2">
+                  <div className="flex-grow">
+                    <p className="font-bold text-[#1a1a1a] text-base">
+                      {p.nombre}
+                    </p>
+                    <p className="text-xs text-gray-500">{p.descripcion}</p>
+                  </div>
+                  <span className="text-base font-bold text-[#4A5D23] whitespace-nowrap">
+                    ${p.precio}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <span className="text-xs font-bold px-2 py-1 rounded-full bg-gray-100 text-gray-700">
+                    {p.categoria}
+                  </span>
+                  <button
+                    onClick={() => toggleDisponible(p)}
+                    className={`flex items-center gap-1 text-xs font-bold px-2 py-1 rounded-full transition-colors ${
+                      p.disponible
+                        ? 'bg-green-100 text-green-700'
+                        : 'bg-gray-100 text-gray-600'
+                    }`}
+                  >
+                    {p.disponible ? (
+                      <>
+                        <Eye size={12} /> Disponible
+                      </>
+                    ) : (
+                      <>
+                        <EyeOff size={12} /> Oculto
+                      </>
+                    )}
+                  </button>
+                  {p.permite_takeaway ? (
+                    <span className="text-xs font-bold px-2 py-1 rounded-full bg-blue-100 text-blue-700">
+                      Take Away: Sí
+                    </span>
+                  ) : (
+                    <span className="text-xs font-bold px-2 py-1 rounded-full bg-red-100 text-red-700">
+                      Take Away: No
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex gap-2 justify-end pt-1">
+                  <button
+                    onClick={() => abrirModalEditar(p)}
+                    className="flex items-center gap-1 px-3 py-1.5 text-sm text-blue-600 bg-blue-50 rounded-lg"
+                  >
+                    <Edit2 size={14} /> Editar
+                  </button>
+                  <button
+                    onClick={() => handleEliminar(p.id)}
+                    disabled={eliminandoId === p.id}
+                    className="flex items-center gap-1 px-3 py-1.5 text-sm text-red-600 bg-red-50 rounded-lg disabled:opacity-50"
+                  >
+                    <Trash2 size={14} /> Eliminar
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
