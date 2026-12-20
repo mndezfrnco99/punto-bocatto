@@ -1,0 +1,321 @@
+'use client';
+
+import { supabase } from '../lib/supabase';
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, Trash2, Plus, Minus, X, Banknote, CreditCard } from 'lucide-react';
+import { useCartStore } from '../store/useCartStore';
+
+export default function CarritoPage() {
+  const { items, removeItem, addItem, decreaseItem, clearCart, mesaQr, setMesaQr, setUltimoPedidoId } = useCartStore();
+  const router = useRouter();
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [tipoPedido, setTipoPedido] = useState<'mesa' | 'takeaway' | null>(null);
+  const [numeroMesa, setNumeroMesa] = useState('');
+  const [nombreCliente, setNombreCliente] = useState('');
+  const [telefonoCliente, setTelefonoCliente] = useState('');
+  const [metodoPago, setMetodoPago] = useState<'efectivo' | 'mercadopago'>('efectivo');
+  const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    if (mesaQr) {
+      setTipoPedido('mesa');
+      setNumeroMesa(String(mesaQr));
+    }
+  }, [mesaQr]);
+
+  const total = items.reduce((acc: number, item: any) => acc + (item.precio * item.cantidad), 0);
+
+  const handleFinalizar = async () => {
+    if (enviando) return;
+
+    if (!tipoPedido) {
+      alert("Por favor, elegí Consumo en Mesa o Take Away.");
+      return;
+    }
+
+    if (tipoPedido === 'mesa') {
+      const mesaNum = parseInt(numeroMesa, 10);
+      if (!numeroMesa || isNaN(mesaNum) || mesaNum <= 0) {
+        alert("Por favor, ingresá un número de mesa válido (mayor a 0).");
+        return;
+      }
+    }
+
+    if (tipoPedido === 'takeaway') {
+      if (!nombreCliente.trim()) {
+        alert("Por favor, ingresá tu nombre para el pedido Take Away.");
+        return;
+      }
+
+      // Validar que todos los productos del carrito permitan Take Away
+      const noPermitidos = items.filter((item) => item.permite_takeaway === false);
+      if (noPermitidos.length > 0) {
+        const nombres = noPermitidos.map((i) => i.nombre).join(', ');
+        alert(`Estos productos no están disponibles para Take Away: ${nombres}. Quitalos del carrito o elegí "Consumo en Mesa".`);
+        return;
+      }
+
+      // Validación suave del teléfono: si se escribió, que sea razonable
+      if (telefonoCliente.trim()) {
+        const soloDigitos = telefonoCliente.replace(/\D/g, '');
+        if (soloDigitos.length < 8 || soloDigitos.length > 15) {
+          alert("El teléfono parece inválido. Dejalo vacío o ingresá un número válido (ej: 11 2345-6789).");
+          return;
+        }
+      }
+    }
+
+    setEnviando(true);
+
+    try {
+      // 1) Insertar el pedido (cabecera)
+      const { data: pedidoData, error: pedidoError } = await supabase
+        .from('pedidos')
+        .insert({
+          tipo: tipoPedido,
+          mesa_numero: tipoPedido === 'mesa' ? parseInt(numeroMesa, 10) : null,
+          cliente_nombre: tipoPedido === 'takeaway' ? nombreCliente.trim() : null,
+          cliente_telefono: tipoPedido === 'takeaway' && telefonoCliente.trim() ? telefonoCliente.trim() : null,
+          metodo_pago: metodoPago,
+          pagado: false,
+          total,
+        })
+        .select()
+        .single();
+
+      if (pedidoError || !pedidoData) {
+        console.error(pedidoError);
+        alert("Hubo un error al guardar el pedido. Intentá de nuevo.");
+        setEnviando(false);
+        return;
+      }
+
+      // 2) Insertar los items del pedido
+      const itemsToInsert = items.map((item) => ({
+        pedido_id: pedidoData.id,
+        producto_id: item.id,
+        nombre: item.nombre,
+        precio: item.precio,
+        cantidad: item.cantidad,
+      }));
+
+      const { error: itemsError } = await supabase
+        .from('pedido_items')
+        .insert(itemsToInsert);
+
+      if (itemsError) {
+        console.error(itemsError);
+        alert("El pedido se guardó, pero hubo un error con los items.");
+        setEnviando(false);
+        return;
+      }
+
+      // Éxito: guardar último pedido, limpiar carrito y redirigir al seguimiento
+      setEnviando(false);
+      setUltimoPedidoId(pedidoData.id);
+      clearCart();
+      setIsModalOpen(false);
+      setTipoPedido(null);
+      setNumeroMesa('');
+      setNombreCliente('');
+      setTelefonoCliente('');
+      setMetodoPago('efectivo');
+      setMesaQr(null);
+      router.push(`/pedido/${pedidoData.id}`);
+    } catch (e) {
+      console.error(e);
+      setEnviando(false);
+      alert("Hubo un error inesperado.");
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 pb-24">
+      
+      {/* Header del Carrito */}
+      <header className="bg-[#4A5D23] text-[#FDF6E3] py-4 px-4 sticky top-0 z-50 shadow-md">
+        <div className="max-w-3xl mx-auto flex items-center gap-4">
+          <Link href="/menu" className="hover:text-white transition-colors">
+            <ArrowLeft size={24} />
+          </Link>
+          <h1 className="text-2xl font-serif font-bold">Tu Pedido</h1>
+        </div>
+      </header>
+
+      <main className="max-w-3xl mx-auto px-4 py-8">
+        {items.length === 0 ? (
+          <div className="text-center py-20">
+            <h2 className="text-2xl font-bold text-gray-500 mb-4">Tu carrito está vacío</h2>
+            <Link href="/menu" className="bg-[#4A5D23] text-white px-6 py-3 rounded-full font-bold hover:bg-[#3a4a1b] transition-colors">
+              Ir al Menú
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {items.map((item) => (
+              <div key={item.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                <img src={item.imagen} alt={item.nombre} className="w-20 h-20 object-cover rounded-lg" />
+                
+                <div className="flex-grow">
+                  <h3 className="font-bold text-lg">{item.nombre}</h3>
+                  <p className="text-[#4A5D23] font-bold">${item.precio}</p>
+                </div>
+
+                <div className="flex items-center gap-3 bg-[#FDF6E3] px-3 py-1 rounded-full border border-gray-200">
+                  <button onClick={() => decreaseItem(item.id)} className="text-gray-500 hover:text-red-500">
+                    <Minus size={16} />
+                  </button>
+                  <span className="font-bold w-4 text-center">{item.cantidad}</span>
+                  <button onClick={() => addItem(item)} className="text-gray-500 hover:text-[#4A5D23]">
+                    <Plus size={16} />
+                  </button>
+                </div>
+              </div>
+            ))}
+
+            <div className="mt-8 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+              <div className="flex justify-between items-center mb-4 text-xl font-bold">
+                <span>Total:</span>
+                <span className="text-[#4A5D23]">${total}</span>
+              </div>
+              
+              <button 
+                onClick={() => setIsModalOpen(true)}
+                className="w-full bg-[#c2185b] text-white py-4 rounded-full font-bold text-lg hover:bg-[#a0144a] transition-colors shadow-lg"
+              >
+                Finalizar Pedido
+              </button>
+              
+              <button onClick={clearCart} className="w-full mt-4 flex items-center justify-center gap-2 text-gray-500 hover:text-red-500 transition-colors text-sm">
+                <Trash2 size={16} /> Vaciar Carrito
+              </button>
+            </div>
+          </div>
+        )}
+      </main>
+
+      {/* MODAL DE FINALIZAR PEDIDO */}
+      {isModalOpen && (
+        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl relative max-h-[90vh] overflow-y-auto">
+            <button 
+              onClick={() => setIsModalOpen(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-700"
+            >
+              <X size={24} />
+            </button>
+            
+            <h2 className="text-2xl font-serif font-bold text-[#4A5D23] mb-2">¿Cómo querés tu pedido?</h2>
+            <p className="text-gray-500 mb-6">Elegí una opción para continuar.</p>
+
+            {mesaQr && (
+              <div className="bg-[#c2185b]/10 border border-[#c2185b] text-[#c2185b] text-sm font-bold p-3 rounded-lg mb-4 text-center">
+                📍 Pedido para Mesa {mesaQr}
+              </div>
+            )}
+
+            <div className="flex flex-col gap-4">
+              <button 
+                onClick={() => setTipoPedido('mesa')}
+                className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPedido === 'mesa' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
+              >
+                <span className="block font-bold text-lg">Consumo en Mesa</span>
+                <span className="text-sm text-gray-500">Me quedo a comer en el local</span>
+              </button>
+
+              {tipoPedido === 'mesa' && (
+                <input 
+                  type="number" 
+                  min="1"
+                  placeholder="Número de Mesa" 
+                  value={numeroMesa}
+                  onChange={(e) => setNumeroMesa(e.target.value)}
+                  className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                />
+              )}
+
+              <button 
+                onClick={() => setTipoPedido('takeaway')}
+                className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPedido === 'takeaway' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
+              >
+                <span className="block font-bold text-lg">Take Away</span>
+                <span className="text-sm text-gray-500">Paso a retirar por el local</span>
+              </button>
+
+              {tipoPedido === 'takeaway' && (
+                <>
+                  <input
+                    type="text"
+                    placeholder="Nombre y apellido *"
+                    value={nombreCliente}
+                    onChange={(e) => setNombreCliente(e.target.value)}
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                  />
+                  <div>
+                    <input
+                      type="tel"
+                      placeholder="Teléfono (opcional) — para avisarte cuando esté listo"
+                      value={telefonoCliente}
+                      onChange={(e) => setTelefonoCliente(e.target.value)}
+                      className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                    />
+                    <p className="text-xs text-gray-400 mt-1">
+                      Lo usamos solo para avisarte cuando tu pedido está listo. No compartimos tus datos.
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Selector de método de pago (visible cuando ya hay tipo de pedido elegido) */}
+            {tipoPedido && (
+              <div className="mt-6">
+                <h3 className="text-sm font-bold text-gray-700 mb-2">¿Cómo vas a pagar?</h3>
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMetodoPago('efectivo')}
+                    className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-colors ${metodoPago === 'efectivo' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
+                  >
+                    <Banknote size={20} className="text-[#4A5D23]" />
+                    <div>
+                      <p className="font-bold text-sm">Pagar en el local (efectivo)</p>
+                      <p className="text-xs text-gray-500">Pagás cuando retirás o te lo llevamos</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMetodoPago('mercadopago')}
+                    disabled
+                    className="flex items-center gap-3 p-3 rounded-xl border-2 border-gray-100 text-left opacity-50 cursor-not-allowed"
+                  >
+                    <CreditCard size={20} className="text-gray-400" />
+                    <div>
+                      <p className="font-bold text-sm text-gray-500">Pagar online (MercadoPago)</p>
+                      <p className="text-xs text-gray-400">Próximamente</p>
+                    </div>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <button 
+              onClick={handleFinalizar}
+              disabled={!tipoPedido || enviando}
+              className={`w-full mt-8 py-3 rounded-full font-bold text-lg transition-colors ${
+                !tipoPedido || enviando
+                  ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
+                  : 'bg-[#4A5D23] text-white hover:bg-[#3a4a1b]'
+              }`}
+            >
+              {enviando ? 'Guardando pedido...' : 'Confirmar Pedido'}
+            </button>
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+}

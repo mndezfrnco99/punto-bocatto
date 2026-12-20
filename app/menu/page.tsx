@@ -1,0 +1,210 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { ShoppingBag, ArrowLeft, Plus } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { useCartStore } from '../store/useCartStore';
+import PedidoActivoBanner from '../components/PedidoActivoBanner';
+
+type ProductoDB = {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  precio: number;
+  categoria: string;
+  imagen: string | null;
+  disponible: boolean;
+  permite_takeaway: boolean;
+};
+
+// Las dos "hojitas" / vapor del logo, en SVG (mismo dibujo que en la home)
+const VaporIcon = ({ className = "" }: { className?: string }) => (
+  <svg
+    viewBox="0 0 40 80"
+    xmlns="http://www.w3.org/2000/svg"
+    className={className}
+    fill="currentColor"
+    aria-hidden="true"
+  >
+    <path d="M22 2 C30 14, 28 26, 18 38 C10 48, 4 54, 4 64 C4 68, 5 72, 6 76 C2 70, 0 62, 2 54 C4 44, 12 36, 18 26 C22 18, 24 10, 22 2 Z" />
+    <path d="M30 22 C34 30, 32 40, 24 50 C18 58, 12 62, 10 70 C10 72, 11 74, 12 76 C9 72, 8 66, 10 60 C12 52, 20 46, 24 38 C28 30, 30 26, 30 22 Z" />
+  </svg>
+);
+
+export default function MenuPage() {
+  const [categoriaActiva, setCategoriaActiva] = useState("Cafetería");
+  const [productos, setProductos] = useState<ProductoDB[]>([]);
+  const [cargando, setCargando] = useState(true);
+
+  const { items, addItem, mesaQr, setMesaQr } = useCartStore();
+  const searchParams = useSearchParams();
+
+  const categorias = ["Cafetería", "Pastelería", "Tragos"];
+  const productosFiltrados = productos.filter(p => p.categoria === categoriaActiva);
+  const totalItems = items.reduce((acc, item) => acc + item.cantidad, 0);
+
+  // Leer ?mesa=X de la URL y guardarlo en el store
+  useEffect(() => {
+    const mesaParam = searchParams.get('mesa');
+    if (mesaParam) {
+      const mesaNum = parseInt(mesaParam, 10);
+      if (!isNaN(mesaNum) && mesaNum > 0) {
+        setMesaQr(mesaNum);
+      }
+    }
+  }, [searchParams, setMesaQr]);
+
+  useEffect(() => {
+    const fetchProductos = async () => {
+      const { data, error } = await supabase
+        .from('productos')
+        .select('*')
+        .eq('disponible', true)
+        .order('id');
+
+      if (error) {
+        console.error('Error cargando productos:', error);
+      } else {
+        setProductos(data || []);
+      }
+      setCargando(false);
+    };
+
+    fetchProductos();
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 pb-24">
+
+      {/* Header del Menú */}
+      <header className="bg-[#4A5D23] text-[#FDF6E3] py-4 px-4 sticky top-0 z-50 shadow-md">
+        <div className="max-w-7xl mx-auto grid grid-cols-3 items-center">
+          {/* Izquierda: volver */}
+          <Link href="/" className="flex items-center gap-2 hover:text-white transition-colors justify-start">
+            <ArrowLeft size={20} />
+            <span className="font-bold text-sm tracking-wider hidden sm:block">VOLVER AL INICIO</span>
+          </Link>
+
+          {/* Centro: logo clicable + hojitas */}
+          <Link
+            href="/"
+            className="flex items-center justify-center gap-2 text-2xl font-serif font-bold text-center hover:text-white transition-colors"
+          >
+            <span>PUNTO BOCATTO</span>
+            <VaporIcon className="h-10 w-5 text-[#FDF6E3]" />
+          </Link>
+
+          {/* Derecha: carrito */}
+          <div className="flex justify-end">
+            <Link href="/carrito" className="relative hover:text-white transition-colors">
+              <ShoppingBag size={24} />
+              {totalItems > 0 && (
+                <span className="absolute -top-2 -right-2 bg-[#c2185b] text-white text-xs font-bold h-5 w-5 rounded-full flex items-center justify-center">
+                  {totalItems}
+                </span>
+              )}
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Cartel de mesa detectada */}
+      {mesaQr && (
+        <div className="bg-[#c2185b] text-white text-center py-2 px-4 text-sm font-bold">
+          📍 Estás pidiendo desde Mesa {mesaQr}
+        </div>
+      )}
+
+      {/* Categorías Sticky */}
+      <div className="bg-white shadow-sm sticky top-[72px] z-40 border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto hide-scrollbar">
+          {categorias.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => setCategoriaActiva(cat)}
+              className={`px-6 py-4 text-sm font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${
+                categoriaActiva === cat
+                  ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
+                  : 'text-gray-500 hover:text-[#4A5D23]'
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Lista de Productos */}
+      <main className="max-w-3xl mx-auto px-4 py-8">
+        <h2 className="text-3xl font-serif font-bold text-[#4A5D23] mb-6 border-b border-gray-300 pb-2">
+          {categoriaActiva}
+        </h2>
+
+        {cargando ? (
+          <p className="text-center text-gray-500 py-12">Cargando productos...</p>
+        ) : productosFiltrados.length === 0 ? (
+          <p className="text-center text-gray-500 py-12">No hay productos disponibles en esta categoría.</p>
+        ) : (
+          <div className="flex flex-col gap-4">
+            {productosFiltrados.map((producto) => (
+              <div key={producto.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex gap-4 items-center">
+                <img
+                  src={producto.imagen || ''}
+                  alt={producto.nombre}
+                  className="w-24 h-24 object-cover rounded-lg shadow-sm"
+                />
+                <div className="flex-grow">
+                  <h3 className="text-lg font-bold text-gray-900">{producto.nombre}</h3>
+                  <p className="text-sm text-gray-500 mb-2">{producto.descripcion}</p>
+                  <div className="flex justify-between items-center">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xl font-bold text-[#4A5D23]">${producto.precio}</span>
+                      {!producto.permite_takeaway && (
+                        <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-1 rounded-full">
+                          Solo en el local
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      onClick={() => addItem({
+                        id: producto.id,
+                        nombre: producto.nombre,
+                        descripcion: producto.descripcion || '',
+                        precio: producto.precio,
+                        categoria: producto.categoria,
+                        imagen: producto.imagen || '',
+                        disponible: producto.disponible,
+                        permite_takeaway: producto.permite_takeaway,
+                      })}
+                      className="bg-[#FDF6E3] text-[#4A5D23] border border-[#4A5D23] p-2 rounded-full hover:bg-[#4A5D23] hover:text-white transition-colors"
+                    >
+                      <Plus size={20} />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Botón Flotante de Carrito */}
+      {totalItems > 0 && (
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-50">
+          <div className="max-w-3xl mx-auto">
+            <Link href="/carrito" className="w-full bg-[#4A5D23] text-[#FDF6E3] py-4 rounded-full font-bold text-lg hover:bg-[#3a4a1b] transition-colors flex justify-center items-center gap-2 shadow-lg">
+              <ShoppingBag size={20} />
+              Ver Carrito ({totalItems})
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* Banner de pedido activo */}
+      <PedidoActivoBanner />
+
+    </div>
+  );
+}

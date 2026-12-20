@@ -1,0 +1,394 @@
+'use client';
+
+import { useState, useEffect, useRef } from 'react';
+import { supabase } from '../../lib/supabase';
+import { RefreshCw, Clock, CheckCircle, ChefHat, Package, DollarSign } from 'lucide-react';
+
+type Pedido = {
+  id: number;
+  tipo: 'mesa' | 'takeaway';
+  mesa_numero: number | null;
+  cliente_nombre: string | null;
+  cliente_telefono: string | null;
+  metodo_pago: 'efectivo' | 'mercadopago' | string;
+  pagado: boolean;
+  total: number;
+  estado: 'pendiente' | 'preparando' | 'listo' | 'entregado';
+  created_at: string;
+};
+
+type PedidoItem = {
+  id: number;
+  pedido_id: number;
+  producto_id: number | null;
+  nombre: string;
+  precio: number;
+  cantidad: number;
+};
+
+const ESTADOS: { valor: Pedido['estado']; label: string; color: string; icon: any }[] = [
+  { valor: 'pendiente', label: 'Pendiente', color: 'bg-yellow-100 text-yellow-800', icon: Clock },
+  { valor: 'preparando', label: 'Preparando', color: 'bg-blue-100 text-blue-800', icon: ChefHat },
+  { valor: 'listo', label: 'Listo', color: 'bg-green-100 text-green-800', icon: CheckCircle },
+  { valor: 'entregado', label: 'Entregado', color: 'bg-gray-100 text-gray-600', icon: Package },
+];
+
+export default function AdminPedidosPage() {
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
+  const [items, setItems] = useState<PedidoItem[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [actualizandoId, setActualizandoId] = useState<number | null>(null);
+  const [actualizandoPagoId, setActualizandoPagoId] = useState<number | null>(null);
+  const [filtroEstado, setFiltroEstado] = useState<'todos' | Pedido['estado']>('todos');
+  const [refrescando, setRefrescando] = useState(false);
+  const [notificacionesActivas, setNotificacionesActivas] = useState(false);
+
+  const pedidosVistosRef = useRef<Set<number>>(new Set());
+  const primeraCargaRef = useRef(true);
+
+  useEffect(() => {
+    if (typeof window !== 'undefined' && 'Notification' in window) {
+      if (Notification.permission === 'granted') {
+        setNotificacionesActivas(true);
+      }
+    }
+  }, []);
+
+  const pedirPermisoNotificaciones = async () => {
+    if (!('Notification' in window)) {
+      alert('Tu navegador no soporta notificaciones.');
+      return;
+    }
+    const permiso = await Notification.requestPermission();
+    if (permiso === 'granted') {
+      setNotificacionesActivas(true);
+    } else {
+      alert('No se otorgó permiso para notificaciones.');
+    }
+  };
+
+  const reproducirSonido = () => {
+    try {
+      const audio = new Audio('/sonidos/nuevo-pedido.mp3');
+      audio.volume = 0.7;
+      audio.play().catch((err) => {
+        console.log('No se pudo reproducir el sonido:', err);
+      });
+    } catch (err) {
+      console.log('Error con el audio:', err);
+    }
+  };
+
+  const mostrarNotificacion = (pedido: Pedido) => {
+    if (!notificacionesActivas || Notification.permission !== 'granted') return;
+
+    const titulo = `🔔 Nuevo pedido #${pedido.id}`;
+    const cuerpo =
+      pedido.tipo === 'mesa'
+        ? `Mesa ${pedido.mesa_numero} - Total $${pedido.total}`
+        : `Take Away${pedido.cliente_nombre ? ` (${pedido.cliente_nombre})` : ''} - Total $${pedido.total}`;
+
+    try {
+      new Notification(titulo, {
+        body: cuerpo,
+        icon: '/favicon.ico',
+        tag: `pedido-${pedido.id}`,
+      });
+    } catch (err) {
+      console.log('Error con notificación:', err);
+    }
+  };
+
+  const cargarPedidos = async (esAutoRefresh = false) => {
+    if (!esAutoRefresh) setCargando(true);
+    setRefrescando(true);
+
+    const { data: pedidosData, error: pedidosError } = await supabase
+      .from('pedidos')
+      .select('*')
+      .order('created_at', { ascending: false });
+
+    if (pedidosError) {
+      console.error(pedidosError);
+      setCargando(false);
+      setRefrescando(false);
+      return;
+    }
+
+    const { data: itemsData, error: itemsError } = await supabase
+      .from('pedido_items')
+      .select('*');
+
+    if (itemsError) {
+      console.error(itemsError);
+    }
+
+    const pedidosNuevos = pedidosData || [];
+
+    if (!primeraCargaRef.current) {
+      const nuevos = pedidosNuevos.filter((p) => !pedidosVistosRef.current.has(p.id));
+      if (nuevos.length > 0) {
+        reproducirSonido();
+        nuevos.forEach((p) => mostrarNotificacion(p));
+      }
+    }
+
+    pedidosVistosRef.current = new Set(pedidosNuevos.map((p) => p.id));
+
+    setPedidos(pedidosNuevos);
+    setItems(itemsData || []);
+    setCargando(false);
+    setRefrescando(false);
+    primeraCargaRef.current = false;
+  };
+
+  useEffect(() => {
+    cargarPedidos();
+  }, []);
+
+  useEffect(() => {
+    const intervalo = setInterval(() => {
+      cargarPedidos(true);
+    }, 10000);
+
+    return () => clearInterval(intervalo);
+  }, []);
+
+  const cambiarEstado = async (pedidoId: number, nuevoEstado: Pedido['estado']) => {
+    setActualizandoId(pedidoId);
+    const { error } = await supabase
+      .from('pedidos')
+      .update({ estado: nuevoEstado })
+      .eq('id', pedidoId);
+
+    if (error) {
+      console.error(error);
+      alert('Error al actualizar: ' + error.message);
+    } else {
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === pedidoId ? { ...p, estado: nuevoEstado } : p))
+      );
+    }
+    setActualizandoId(null);
+  };
+
+  const togglePagado = async (pedidoId: number, pagadoActual: boolean) => {
+    setActualizandoPagoId(pedidoId);
+    const { error } = await supabase
+      .from('pedidos')
+      .update({ pagado: !pagadoActual })
+      .eq('id', pedidoId);
+
+    if (error) {
+      console.error(error);
+      alert('Error al actualizar pago: ' + error.message);
+    } else {
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === pedidoId ? { ...p, pagado: !pagadoActual } : p))
+      );
+    }
+    setActualizandoPagoId(null);
+  };
+
+  const pedidosFiltrados =
+    filtroEstado === 'todos'
+      ? pedidos
+      : pedidos.filter((p) => p.estado === filtroEstado);
+
+  const getItemsDelPedido = (pedidoId: number) =>
+    items.filter((i) => i.pedido_id === pedidoId);
+
+  const formatearFecha = (iso: string) => {
+    const fecha = new Date(iso);
+    return fecha.toLocaleString('es-AR', {
+      day: '2-digit',
+      month: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  };
+
+  const labelMetodoPago = (m: string) => {
+    if (m === 'efectivo') return 'Efectivo';
+    if (m === 'mercadopago') return 'MercadoPago';
+    return m;
+  };
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-2 flex-wrap gap-4">
+        <h2 className="text-3xl font-serif font-bold text-[#4A5D23]">
+          Pedidos ({pedidosFiltrados.length})
+        </h2>
+        <div className="flex gap-2">
+          {!notificacionesActivas && (
+            <button
+              onClick={pedirPermisoNotificaciones}
+              className="bg-yellow-500 text-white px-4 py-2 rounded-full font-bold text-sm hover:bg-yellow-600 transition-colors"
+            >
+              🔔 Activar notificaciones
+            </button>
+          )}
+          <button
+            onClick={() => cargarPedidos()}
+            className="bg-white border border-[#4A5D23] text-[#4A5D23] px-4 py-2 rounded-full font-bold hover:bg-[#4A5D23] hover:text-white transition-colors flex items-center gap-2"
+          >
+            <RefreshCw size={16} className={refrescando ? 'animate-spin' : ''} />
+            Actualizar
+          </button>
+        </div>
+      </div>
+
+      <p className="text-xs text-gray-500 mb-4 flex items-center gap-1">
+        <RefreshCw size={12} /> Actualizando automáticamente cada 10 segundos
+        {notificacionesActivas && ' • 🔔 Notificaciones activas'}
+      </p>
+
+      <div className="flex gap-2 mb-6 flex-wrap">
+        <button
+          onClick={() => setFiltroEstado('todos')}
+          className={`px-4 py-2 rounded-full text-sm font-bold transition-colors ${
+            filtroEstado === 'todos'
+              ? 'bg-[#4A5D23] text-white'
+              : 'bg-white text-gray-600 border border-gray-200 hover:border-[#4A5D23]'
+          }`}
+        >
+          Todos
+        </button>
+        {ESTADOS.map((e) => (
+          <button
+            key={e.valor}
+            onClick={() => setFiltroEstado(e.valor)}
+            className={`px-4 py-2 rounded-full text-sm font-bold transition-colors ${
+              filtroEstado === e.valor
+                ? 'bg-[#4A5D23] text-white'
+                : 'bg-white text-gray-600 border border-gray-200 hover:border-[#4A5D23]'
+            }`}
+          >
+            {e.label}
+          </button>
+        ))}
+      </div>
+
+      {cargando ? (
+        <p className="text-center text-gray-500 py-12">Cargando pedidos...</p>
+      ) : pedidosFiltrados.length === 0 ? (
+        <p className="text-center text-gray-500 py-12">
+          No hay pedidos {filtroEstado !== 'todos' && `en estado "${filtroEstado}"`}.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-4">
+          {pedidosFiltrados.map((pedido) => {
+            const itemsPedido = getItemsDelPedido(pedido.id);
+            const estadoInfo = ESTADOS.find((e) => e.valor === pedido.estado);
+            const Icono = estadoInfo?.icon || Clock;
+
+            return (
+              <div
+                key={pedido.id}
+                className="bg-white rounded-xl shadow-sm border border-gray-100 p-4"
+              >
+                <div className="flex justify-between items-start flex-wrap gap-4 mb-3">
+                  <div>
+                    <div className="flex items-center gap-2 mb-1 flex-wrap">
+                      <h3 className="text-lg font-bold text-gray-800">
+                        Pedido #{pedido.id}
+                      </h3>
+                      <span className={`text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1 ${estadoInfo?.color}`}>
+                        <Icono size={12} />
+                        {estadoInfo?.label}
+                      </span>
+                      {pedido.pagado ? (
+                        <span className="text-xs font-bold px-2 py-1 rounded-full bg-green-100 text-green-700">
+                          ✅ Pagado
+                        </span>
+                      ) : (
+                        <span className="text-xs font-bold px-2 py-1 rounded-full bg-orange-100 text-orange-700">
+                          💰 {labelMetodoPago(pedido.metodo_pago)} - Sin pagar
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm text-gray-500">
+                      {pedido.tipo === 'mesa'
+                        ? `Mesa ${pedido.mesa_numero}`
+                        : `Take Away${pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''}`}{' '}
+                      • {formatearFecha(pedido.created_at)}
+                    </p>
+                    {pedido.tipo === 'takeaway' && pedido.cliente_telefono && (
+                      <p className="text-xs text-gray-500 mt-1">
+                        📞 {pedido.cliente_telefono}
+                      </p>
+                    )}
+                  </div>
+                  <div className="text-right">
+                    <p className="text-xs text-gray-500">Total</p>
+                    <p className="text-xl font-bold text-[#4A5D23]">
+                      ${pedido.total}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="bg-[#FDF6E3] rounded-lg p-3 mb-4">
+                  {itemsPedido.length === 0 ? (
+                    <p className="text-sm text-gray-500 italic">
+                      (Sin items registrados)
+                    </p>
+                  ) : (
+                    <ul className="flex flex-col gap-1">
+                      {itemsPedido.map((item) => (
+                        <li
+                         key={item.id}
+                         className="flex justify-between text-sm"
+                        >
+                         <span className="text-[#1a1a1a]">
+                          <strong>{item.cantidad}x</strong> {item.nombre}
+                         </span>
+                         <span className="text-gray-700">
+                          ${item.precio * item.cantidad}
+                        </span>
+                      </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div className="flex gap-2 flex-wrap mb-3">
+                  {ESTADOS.map((e) => {
+                    const esActual = pedido.estado === e.valor;
+                    return (
+                      <button
+                        key={e.valor}
+                        onClick={() => cambiarEstado(pedido.id, e.valor)}
+                        disabled={esActual || actualizandoId === pedido.id}
+                        className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${
+                          esActual
+                            ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                            : 'bg-white border border-gray-300 text-gray-700 hover:bg-[#4A5D23] hover:text-white hover:border-[#4A5D23]'
+                        }`}
+                      >
+                        {e.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                <button
+                  onClick={() => togglePagado(pedido.id, pedido.pagado)}
+                  disabled={actualizandoPagoId === pedido.id}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-colors disabled:opacity-50 ${
+                    pedido.pagado
+                      ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                      : 'bg-green-600 text-white hover:bg-green-700'
+                  }`}
+                >
+                  <DollarSign size={16} />
+                  {pedido.pagado ? 'Marcar como no pagado' : 'Marcar como pagado'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
