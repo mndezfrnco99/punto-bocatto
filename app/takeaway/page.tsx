@@ -74,7 +74,7 @@ export default function TakeawayPage() {
             </div>
             <div className="flex items-center gap-2 justify-center">
               <Clock size={18} className="text-[#4A5D23]" />
-              <span>7:30–14h • 17:30–23:30h</span>
+              <span>Todos los días • 7:30–14h • 17:30–23:30h</span>
             </div>
           </div>
         </section>
