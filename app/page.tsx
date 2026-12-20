@@ -37,7 +37,7 @@ export default function Home() {
       {/* --- BARRA SUPERIOR (Top Bar) --- */}
       <div className="bg-[#4A5D23] text-[#FDF6E3] text-[10px] sm:text-xs py-2 px-4">
         <div className="max-w-7xl mx-auto flex flex-col md:grid md:grid-cols-3 items-center gap-1 md:gap-2">
-          {/* Fila 1: ubicación + ES/IG (en desktop el centro es el horario) */}
+          {/* Fila 1: ubicación + ES/IG */}
           <div className="w-full flex items-center justify-between md:contents">
             <div className="flex items-center justify-start gap-1.5 min-w-0">
               <MapPin size={12} className="shrink-0" />
@@ -54,10 +54,10 @@ export default function Home() {
               </a>
             </div>
           </div>
-          {/* Fila 2 (solo mobile): horario abreviado */}
-          <div className="md:hidden w-full flex items-center justify-center gap-1.5">
+          {/* Fila 2 (solo mobile): horario completo debajo de la ubicación */}
+          <div className="md:hidden w-full flex items-center justify-start gap-1.5 pl-4">
             <Clock size={12} className="shrink-0" />
-            <span className="truncate">7:30 a 14hs • 17:30 a 23:30hs</span>
+            <span className="truncate">Todos los días de 7:30 a 14hs • 17:30 a 23:30hs</span>
           </div>
         </div>
       </div>
@@ -72,7 +72,7 @@ export default function Home() {
               <Link href="/menu" className="hover:text-[#c2185b] transition-colors">NUESTRA CARTA</Link>
             </nav>
 
-            <div className="flex items-center justify-start md:justify-center">
+              <div className="flex items-center justify-center">
               <Link href="/" className="flex items-center gap-1.5 md:gap-2 text-xl md:text-3xl font-serif font-bold text-[#4A5D23] tracking-tighter leading-none">
                 <span className="text-center leading-none">
                   PUNTO<br />BOCATTO

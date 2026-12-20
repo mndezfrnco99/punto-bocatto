@@ -96,7 +96,7 @@ function MenuPageInner() {
             <img
               src="/logo-pb-crema.png"
               alt="Punto Bocatto"
-              className="h-10 w-auto md:hidden"
+              className="h-14 w-auto md:hidden"
             />
             {/* Desktop: texto + hojita */}
             <span className="hidden md:flex items-center gap-2 text-2xl font-serif font-bold text-center hover:text-white transition-colors">
