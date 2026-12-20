@@ -93,7 +93,7 @@ function MenuPageInner() {
             className="flex items-center justify-center gap-1.5 md:gap-2 text-lg md:text-2xl font-serif font-bold text-center hover:text-white transition-colors"
           >
             <span>PUNTO BOCATTO</span>
-            <VaporIcon className="h-7 w-3.5 md:h-10 md:w-5 text-[#FDF6E3]" />
+            <VaporIcon className="h-9 w-4.5 md:h-10 md:w-5 text-[#FDF6E3]" />
           </Link>
 
           {/* Derecha: carrito */}

@@ -54,8 +54,9 @@ export default function Home() {
               </a>
             </div>
           </div>
-          {/* Fila 2 (solo mobile): horario completo debajo de la ubicación */}
-          <div className="md:hidden w-full flex items-center justify-start gap-1.5 pl-[18px]">
+          {/* Fila 2 (solo mobile): horario alineado con la ubicación */}
+          <div className="md:hidden w-full flex items-center justify-start gap-1.5">
+            <span className="w-3 shrink-0" aria-hidden="true" />
             <Clock size={12} className="shrink-0" />
             <span className="truncate">Todos los días de 7:30 a 14hs • 17:30 a 23:30hs</span>
           </div>
@@ -65,18 +66,16 @@ export default function Home() {
       {/* --- HEADER PRINCIPAL --- */}
       <header className="bg-[#FDF6E3] sticky top-0 z-50 shadow-sm border-b border-[#4A5D23]/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid grid-cols-3 items-center h-20 md:h-24">
+          <div className="flex items-center justify-between h-20 md:h-24">
 
-            {/* Columna 1 (izquierda): vacía en mobile, nav en desktop */}
-            <div className="hidden md:block">
-              <nav className="flex items-center justify-start space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
-                <Link href="/" className="hover:text-[#c2185b] transition-colors">INICIO</Link>
-                <Link href="/menu" className="hover:text-[#c2185b] transition-colors">NUESTRA CARTA</Link>
-              </nav>
+            {/* Izquierda: nav en desktop, vacío en mobile */}
+            <div className="hidden md:flex items-center space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
+              <Link href="/" className="hover:text-[#c2185b] transition-colors">INICIO</Link>
+              <Link href="/menu" className="hover:text-[#c2185b] transition-colors">NUESTRA CARTA</Link>
             </div>
 
-            {/* Columna 2 (centro): logo SIEMPRE centrado */}
-            <div className="flex items-center justify-center">
+            {/* Centro: logo centrado en el espacio disponible */}
+            <div className="flex-grow flex justify-center">
               <Link href="/" className="flex items-center gap-1.5 md:gap-2 text-xl md:text-3xl font-serif font-bold text-[#4A5D23] tracking-tighter leading-none">
                 <span className="text-center leading-none">
                   PUNTO<br />BOCATTO
@@ -85,8 +84,8 @@ export default function Home() {
               </Link>
             </div>
 
-            {/* Columna 3 (derecha): NOSOTROS + HACER PEDIDO + carrito */}
-            <div className="flex items-center justify-end gap-3 md:gap-6">
+            {/* Derecha: NOSOTROS + HACER PEDIDO + carrito */}
+            <div className="flex items-center gap-3 md:gap-6">
               <Link href="/nosotros" className="hidden lg:block text-sm font-bold tracking-wider text-[#4A5D23] hover:text-[#c2185b] transition-colors">
                 NOSOTROS
               </Link>
