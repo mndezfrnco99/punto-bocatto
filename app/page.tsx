@@ -76,7 +76,7 @@ export default function Home() {
             </div>
 
             {/* Centro: logo (no se estira, queda centrado) */}
-            <div className="flex-shrink-0 flex items-center justify-center">
+            <div className="flex-shrink-0 flex items-center justify-center pl-3">
               <Link href="/" className="flex items-center gap-1.5 md:gap-2 text-xl md:text-3xl font-serif font-bold text-[#4A5D23] tracking-tighter leading-none">
                 <span className="text-center leading-none">
                   PUNTO<br />BOCATTO
