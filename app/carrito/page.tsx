@@ -112,7 +112,7 @@ export default function CarritoPage() {
         return;
       }
 
-      // Éxito: guardar último pedido, limpiar carrito y redirigir al seguimiento
+      // Éxito: guardar último pedido, limpiar carrito
       setEnviando(false);
       setUltimoPedidoId(pedidoData.id);
       clearCart();
@@ -121,9 +121,37 @@ export default function CarritoPage() {
       setNumeroMesa('');
       setNombreCliente('');
       setTelefonoCliente('');
-      setMetodoPago('efectivo');
       setMesaQr(null);
-      router.push(`/pedido/${pedidoData.id}`);
+
+      if (metodoPago === 'mercadopago') {
+        // Crear preferencia de pago y redirigir a MercadoPago
+        const res = await fetch('/api/mercadopago', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            pedidoId: pedidoData.id,
+            items: items.map((i) => ({
+              id: i.id,
+              nombre: i.nombre,
+              precio: i.precio,
+              cantidad: i.cantidad,
+            })),
+            total,
+          }),
+        });
+        const data = await res.json();
+        if (data.init_point) {
+          window.location.href = data.init_point;
+          return;
+        } else {
+          console.error('No se pudo crear la preferencia:', data);
+          setMetodoPago('efectivo');
+          router.push(`/pedido/${pedidoData.id}`);
+        }
+      } else {
+        setMetodoPago('efectivo');
+        router.push(`/pedido/${pedidoData.id}`);
+      }
     } catch (e) {
       console.error(e);
       setEnviando(false);
@@ -288,13 +316,12 @@ export default function CarritoPage() {
                   <button
                     type="button"
                     onClick={() => setMetodoPago('mercadopago')}
-                    disabled
-                    className="flex items-center gap-3 p-3 rounded-xl border-2 border-gray-100 text-left opacity-50 cursor-not-allowed"
+                    className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-colors ${metodoPago === 'mercadopago' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
                   >
-                    <CreditCard size={20} className="text-gray-400" />
+                    <CreditCard size={20} className="text-[#4A5D23]" />
                     <div>
-                      <p className="font-bold text-sm text-gray-500">Pagar online (MercadoPago)</p>
-                      <p className="text-xs text-gray-400">Próximamente</p>
+                      <p className="font-bold text-sm">Pagar online (MercadoPago)</p>
+                      <p className="text-xs text-gray-500">Tarjeta, débito o dinero en cuenta</p>
                     </div>
                   </button>
                 </div>
