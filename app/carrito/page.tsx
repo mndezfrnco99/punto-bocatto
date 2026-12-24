@@ -49,7 +49,6 @@ export default function CarritoPage() {
         return;
       }
 
-      // Validar que todos los productos del carrito permitan Take Away
       const noPermitidos = items.filter((item) => item.permite_takeaway === false);
       if (noPermitidos.length > 0) {
         const nombres = noPermitidos.map((i) => i.nombre).join(', ');
@@ -57,7 +56,6 @@ export default function CarritoPage() {
         return;
       }
 
-      // Validación suave del teléfono: si se escribió, que sea razonable
       if (telefonoCliente.trim()) {
         const soloDigitos = telefonoCliente.replace(/\D/g, '');
         if (soloDigitos.length < 8 || soloDigitos.length > 15) {
@@ -70,7 +68,6 @@ export default function CarritoPage() {
     setEnviando(true);
 
     try {
-      // 1) Insertar el pedido (cabecera)
       const { data: pedidoData, error: pedidoError } = await supabase
         .from('pedidos')
         .insert({
@@ -92,7 +89,6 @@ export default function CarritoPage() {
         return;
       }
 
-      // 2) Insertar los items del pedido
       const itemsToInsert = items.map((item) => ({
         pedido_id: pedidoData.id,
         producto_id: item.id,
@@ -112,7 +108,6 @@ export default function CarritoPage() {
         return;
       }
 
-      // Éxito: guardar último pedido, limpiar carrito
       setEnviando(false);
       setUltimoPedidoId(pedidoData.id);
       clearCart();
@@ -124,7 +119,6 @@ export default function CarritoPage() {
       setMesaQr(null);
 
       if (metodoPago === 'mercadopago') {
-        // Crear preferencia de pago y redirigir a MercadoPago
         const res = await fetch('/api/mercadopago', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -160,69 +154,78 @@ export default function CarritoPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 pb-24">
-      
-      {/* Header del Carrito */}
-      <header className="bg-[#4A5D23] text-[#FDF6E3] py-4 px-4 sticky top-0 z-50 shadow-md">
-        <div className="max-w-3xl mx-auto flex items-center gap-4">
-          <Link href="/menu" className="hover:text-white transition-colors">
-            <ArrowLeft size={24} />
-          </Link>
-          <h1 className="text-2xl font-serif font-bold">Tu Pedido</h1>
-        </div>
-      </header>
+    <div className="min-h-screen relative font-sans text-gray-800 pb-24">
+      {/* Fondo con pattern + overlay crema para suavizar */}
+      <div className="absolute inset-0 bg-[#FDF6E3]" />
+      <div className="absolute inset-0 bg-[url('/pattern-fondo.png')] bg-repeat pointer-events-none" />
+            <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
 
-      <main className="max-w-3xl mx-auto px-4 py-8">
-        {items.length === 0 ? (
-          <div className="text-center py-20">
-            <h2 className="text-2xl font-bold text-gray-500 mb-4">Tu carrito está vacío</h2>
-            <Link href="/menu" className="bg-[#4A5D23] text-white px-6 py-3 rounded-full font-bold hover:bg-[#3a4a1b] transition-colors">
-              Ir al Menú
+      {/* Contenido */}
+      <div className="relative z-10">
+
+        {/* Header del Carrito */}
+        <header className="bg-[#4A5D23] text-[#FDF6E3] py-4 px-4 sticky top-0 z-50 shadow-md">
+          <div className="max-w-3xl mx-auto flex items-center gap-4">
+            <Link href="/menu" className="hover:text-white transition-colors">
+              <ArrowLeft size={24} />
             </Link>
+            <h1 className="text-2xl font-serif font-bold">Tu Pedido</h1>
           </div>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {items.map((item) => (
-              <div key={item.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
-                <img src={item.imagen} alt={item.nombre} className="w-20 h-20 object-cover rounded-lg" />
-                
-                <div className="flex-grow">
-                  <h3 className="font-bold text-lg">{item.nombre}</h3>
-                  <p className="text-[#4A5D23] font-bold">${item.precio}</p>
-                </div>
+        </header>
 
-                <div className="flex items-center gap-3 bg-[#FDF6E3] px-3 py-1 rounded-full border border-gray-200">
-                  <button onClick={() => decreaseItem(item.id)} className="text-gray-500 hover:text-red-500">
-                    <Minus size={16} />
-                  </button>
-                  <span className="font-bold w-4 text-center">{item.cantidad}</span>
-                  <button onClick={() => addItem(item)} className="text-gray-500 hover:text-[#4A5D23]">
-                    <Plus size={16} />
-                  </button>
-                </div>
-              </div>
-            ))}
-
-            <div className="mt-8 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-              <div className="flex justify-between items-center mb-4 text-xl font-bold">
-                <span>Total:</span>
-                <span className="text-[#4A5D23]">${total}</span>
-              </div>
-              
-              <button 
-                onClick={() => setIsModalOpen(true)}
-                className="w-full bg-[#c2185b] text-white py-4 rounded-full font-bold text-lg hover:bg-[#a0144a] transition-colors shadow-lg"
-              >
-                Finalizar Pedido
-              </button>
-              
-              <button onClick={clearCart} className="w-full mt-4 flex items-center justify-center gap-2 text-gray-500 hover:text-red-500 transition-colors text-sm">
-                <Trash2 size={16} /> Vaciar Carrito
-              </button>
+        <main className="max-w-3xl mx-auto px-4 py-8">
+            {items.length === 0 ? (
+            <div className="text-center py-10 bg-white/70 backdrop-blur-sm rounded-3xl px-8 max-w-xs mx-auto">
+              <h2 className="text-xl font-bold text-gray-700 mb-4">Tu carrito está vacío</h2>
+              <Link href="/menu" className="bg-[#4A5D23] text-white px-6 py-3 rounded-full font-bold hover:bg-[#3a4a1b] transition-colors">
+                Ir al Menú
+              </Link>
             </div>
-          </div>
-        )}
-      </main>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {items.map((item) => (
+                <div key={item.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                  <img src={item.imagen} alt={item.nombre} className="w-20 h-20 object-cover rounded-lg" />
+                  
+                  <div className="flex-grow">
+                    <h3 className="font-bold text-lg">{item.nombre}</h3>
+                    <p className="text-[#4A5D23] font-bold">${item.precio}</p>
+                  </div>
+
+                  <div className="flex items-center gap-3 bg-[#FDF6E3] px-3 py-1 rounded-full border border-gray-200">
+                    <button onClick={() => decreaseItem(item.id)} className="text-gray-500 hover:text-red-500">
+                      <Minus size={16} />
+                    </button>
+                    <span className="font-bold w-4 text-center">{item.cantidad}</span>
+                    <button onClick={() => addItem(item)} className="text-gray-500 hover:text-[#4A5D23]">
+                      <Plus size={16} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              <div className="mt-8 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
+                <div className="flex justify-between items-center mb-4 text-xl font-bold">
+                  <span>Total:</span>
+                  <span className="text-[#4A5D23]">${total}</span>
+                </div>
+                
+                <button 
+                  onClick={() => setIsModalOpen(true)}
+                  className="w-full bg-[#c2185b] text-white py-4 rounded-full font-bold text-lg hover:bg-[#a0144a] transition-colors shadow-lg"
+                >
+                  Finalizar Pedido
+                </button>
+                
+                <button onClick={clearCart} className="w-full mt-4 flex items-center justify-center gap-2 text-gray-500 hover:text-red-500 transition-colors text-sm">
+                  <Trash2 size={16} /> Vaciar Carrito
+                </button>
+              </div>
+            </div>
+          )}
+        </main>
+
+      </div>
 
       {/* MODAL DE FINALIZAR PEDIDO */}
       {isModalOpen && (
@@ -297,7 +300,7 @@ export default function CarritoPage() {
               )}
             </div>
 
-            {/* Selector de método de pago (visible cuando ya hay tipo de pedido elegido) */}
+            {/* Selector de método de pago */}
             {tipoPedido && (
               <div className="mt-6">
                 <h3 className="text-sm font-bold text-gray-700 mb-2">¿Cómo vas a pagar?</h3>

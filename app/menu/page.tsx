@@ -76,135 +76,143 @@ function MenuPageInner() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 pb-24">
+    <div className="min-h-screen relative font-sans text-gray-800 pb-24">
+      {/* Fondo con pattern + overlay crema para suavizar */}
+      <div className="absolute inset-0 bg-[#FDF6E3]" />
+      <div className="absolute inset-0 bg-[url('/pattern-fondo.png')] bg-repeat pointer-events-none" />
+      <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
 
-      {/* Header del Menú */}
-      <header className="bg-[#4A5D23] text-[#FDF6E3] py-3 md:py-4 px-4 sticky top-0 z-50 shadow-md">
-        <div className="max-w-7xl mx-auto grid grid-cols-3 items-center">
-          {/* Izquierda: volver */}
-          <Link href="/" className="flex items-center gap-2 hover:text-white transition-colors justify-start">
-            <ArrowLeft size={20} />
-            <span className="font-bold text-xs md:text-sm tracking-wider hidden md:block">VOLVER AL INICIO</span>
-          </Link>
+      {/* Contenido */}
+      <div className="relative z-10">
 
-          {/* Centro: logo clicable + hojitas (siempre texto + SVG) */}
-          <Link
-            href="/"
-            className="flex items-center justify-center gap-1.5 md:gap-2 text-lg md:text-2xl font-serif font-bold text-center hover:text-white transition-colors"
-          >
-            <span>PUNTO BOCATTO</span>
-            <VaporIcon className="h-12 w-7 md:h-10 md:w-5 text-[#FDF6E3]" />
-          </Link>
-
-          {/* Derecha: carrito */}
-          <div className="flex justify-end">
-            <Link href="/carrito" className="relative hover:text-white transition-colors">
-              <ShoppingBag size={24} />
-              {totalItems > 0 && (
-                <span className="absolute -top-2 -right-2 bg-[#c2185b] text-white text-xs font-bold h-5 w-5 rounded-full flex items-center justify-center">
-                  {totalItems}
-                </span>
-              )}
+        {/* Header del Menú */}
+        <header className="bg-[#4A5D23] text-[#FDF6E3] py-3 md:py-4 px-4 sticky top-0 z-50 shadow-md">
+          <div className="max-w-7xl mx-auto grid grid-cols-3 items-center">
+            {/* Izquierda: volver */}
+            <Link href="/" className="flex items-center gap-2 hover:text-white transition-colors justify-start">
+              <ArrowLeft size={20} />
+              <span className="font-bold text-xs md:text-sm tracking-wider hidden md:block">VOLVER AL INICIO</span>
             </Link>
-          </div>
-        </div>
-      </header>
 
-      {/* Cartel de mesa detectada */}
-      {mesaQr && (
-        <div className="bg-[#c2185b] text-white text-center py-2 px-4 text-sm font-bold">
-          📍 Estás pidiendo desde Mesa {mesaQr}
-        </div>
-      )}
-
-      {/* Categorías Sticky */}
-      <div className="bg-white shadow-sm sticky top-[72px] z-40 border-b border-gray-200">
-        <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto hide-scrollbar">
-          {categorias.map((cat) => (
-            <button
-              key={cat}
-              onClick={() => setCategoriaActiva(cat)}
-              className={`px-6 py-4 text-sm font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${
-                categoriaActiva === cat
-                  ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
-                  : 'text-gray-500 hover:text-[#4A5D23]'
-              }`}
+            {/* Centro: logo clicable + hojitas (siempre texto + SVG) */}
+            <Link
+              href="/"
+              className="flex items-center justify-center gap-1.5 md:gap-2 text-lg md:text-2xl font-serif font-bold text-center hover:text-white transition-colors"
             >
-              {cat}
-            </button>
-          ))}
-        </div>
-      </div>
+              <span>PUNTO BOCATTO</span>
+              <VaporIcon className="h-12 w-7 md:h-10 md:w-5 text-[#FDF6E3]" />
+            </Link>
 
-      {/* Lista de Productos */}
-      <main className="max-w-3xl mx-auto px-4 py-8">
-        <h2 className="text-3xl font-serif font-bold text-[#4A5D23] mb-6 border-b border-gray-300 pb-2">
-          {categoriaActiva}
-        </h2>
+            {/* Derecha: carrito */}
+            <div className="flex justify-end">
+              <Link href="/carrito" className="relative hover:text-white transition-colors">
+                <ShoppingBag size={24} />
+                {totalItems > 0 && (
+                  <span className="absolute -top-2 -right-2 bg-[#c2185b] text-white text-xs font-bold h-5 w-5 rounded-full flex items-center justify-center">
+                    {totalItems}
+                  </span>
+                )}
+              </Link>
+            </div>
+          </div>
+        </header>
 
-        {cargando ? (
-          <p className="text-center text-gray-500 py-12">Cargando productos...</p>
-        ) : productosFiltrados.length === 0 ? (
-          <p className="text-center text-gray-500 py-12">No hay productos disponibles en esta categoría.</p>
-        ) : (
-          <div className="flex flex-col gap-4">
-            {productosFiltrados.map((producto) => (
-              <div key={producto.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex gap-4 items-center">
-                <img
-                  src={producto.imagen || ''}
-                  alt={producto.nombre}
-                  className="w-24 h-24 object-cover rounded-lg shadow-sm"
-                />
-                <div className="flex-grow">
-                  <h3 className="text-lg font-bold text-gray-900">{producto.nombre}</h3>
-                  <p className="text-sm text-gray-500 mb-2">{producto.descripcion}</p>
-                  <div className="flex justify-between items-center">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xl font-bold text-[#4A5D23]">${producto.precio}</span>
-                      {!producto.permite_takeaway && (
-                        <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-1 rounded-full">
-                          Solo en el local
-                        </span>
-                      )}
-                    </div>
-                    <button
-                      onClick={() => addItem({
-                        id: producto.id,
-                        nombre: producto.nombre,
-                        descripcion: producto.descripcion || '',
-                        precio: producto.precio,
-                        categoria: producto.categoria,
-                        imagen: producto.imagen || '',
-                        disponible: producto.disponible,
-                        permite_takeaway: producto.permite_takeaway,
-                      })}
-                      className="bg-[#FDF6E3] text-[#4A5D23] border border-[#4A5D23] p-2 rounded-full hover:bg-[#4A5D23] hover:text-white transition-colors"
-                    >
-                      <Plus size={20} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
+        {/* Cartel de mesa detectada */}
+        {mesaQr && (
+          <div className="bg-[#c2185b] text-white text-center py-2 px-4 text-sm font-bold">
+            📍 Estás pidiendo desde Mesa {mesaQr}
           </div>
         )}
-      </main>
 
-      {/* Botón Flotante de Carrito */}
-      {totalItems > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-50">
-          <div className="max-w-3xl mx-auto">
-            <Link href="/carrito" className="w-full bg-[#4A5D23] text-[#FDF6E3] py-4 rounded-full font-bold text-lg hover:bg-[#3a4a1b] transition-colors flex justify-center items-center gap-2 shadow-lg">
-              <ShoppingBag size={20} />
-              Ver Carrito ({totalItems})
-            </Link>
+        {/* Categorías Sticky */}
+        <div className="bg-white shadow-sm sticky top-[72px] z-40 border-b border-gray-200">
+          <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto hide-scrollbar">
+            {categorias.map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setCategoriaActiva(cat)}
+                className={`px-6 py-4 text-sm font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${
+                  categoriaActiva === cat
+                    ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
+                    : 'text-gray-500 hover:text-[#4A5D23]'
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
           </div>
         </div>
-      )}
 
-      {/* Banner de pedido activo */}
-      <PedidoActivoBanner />
+        {/* Lista de Productos */}
+        <main className="max-w-3xl mx-auto px-4 py-8">
+          <h2 className="text-3xl font-serif font-bold text-[#4A5D23] mb-6 border-b-[5px] border-[#4A5D23] pb-2">
+            {categoriaActiva}
+          </h2>
 
+          {cargando ? (
+            <p className="text-center text-gray-500 py-12">Cargando productos...</p>
+          ) : productosFiltrados.length === 0 ? (
+            <p className="text-center text-gray-500 py-12">No hay productos disponibles en esta categoría.</p>
+          ) : (
+            <div className="flex flex-col gap-4">
+              {productosFiltrados.map((producto) => (
+                <div key={producto.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex gap-4 items-center">
+                  <img
+                    src={producto.imagen || ''}
+                    alt={producto.nombre}
+                    className="w-24 h-24 object-cover rounded-lg shadow-sm"
+                  />
+                  <div className="flex-grow">
+                    <h3 className="text-lg font-bold text-gray-900">{producto.nombre}</h3>
+                    <p className="text-sm text-gray-500 mb-2">{producto.descripcion}</p>
+                    <div className="flex justify-between items-center">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl font-bold text-[#4A5D23]">${producto.precio}</span>
+                        {!producto.permite_takeaway && (
+                          <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-1 rounded-full">
+                            Solo en el local
+                          </span>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => addItem({
+                          id: producto.id,
+                          nombre: producto.nombre,
+                          descripcion: producto.descripcion || '',
+                          precio: producto.precio,
+                          categoria: producto.categoria,
+                          imagen: producto.imagen || '',
+                          disponible: producto.disponible,
+                          permite_takeaway: producto.permite_takeaway,
+                        })}
+                        className="bg-[#FDF6E3] text-[#4A5D23] border border-[#4A5D23] p-2 rounded-full hover:bg-[#4A5D23] hover:text-white transition-colors"
+                      >
+                        <Plus size={20} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </main>
+
+        {/* Botón Flotante de Carrito */}
+        {totalItems > 0 && (
+          <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-50">
+            <div className="max-w-3xl mx-auto">
+              <Link href="/carrito" className="w-full bg-[#4A5D23] text-[#FDF6E3] py-4 rounded-full font-bold text-lg hover:bg-[#3a4a1b] transition-colors flex justify-center items-center gap-2 shadow-lg">
+                <ShoppingBag size={20} />
+                Ver Carrito ({totalItems})
+              </Link>
+            </div>
+          </div>
+        )}
+
+        {/* Banner de pedido activo */}
+        <PedidoActivoBanner />
+
+      </div>
     </div>
   );
 }
@@ -213,8 +221,11 @@ export default function MenuPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-[#FDF6E3] flex items-center justify-center">
-          <p className="text-gray-500">Cargando menú...</p>
+        <div className="min-h-screen relative flex items-center justify-center">
+          <div className="absolute inset-0 bg-[#FDF6E3]" />
+          <div className="absolute inset-0 bg-[url('/pattern-fondo.png')] bg-repeat pointer-events-none" />
+          <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
+          <p className="relative z-10 text-gray-500">Cargando menú...</p>
         </div>
       }
     >
