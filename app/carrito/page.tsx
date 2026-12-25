@@ -14,7 +14,6 @@ export default function CarritoPage() {
   const [tipoPedido, setTipoPedido] = useState<'mesa' | 'takeaway' | null>(null);
   const [numeroMesa, setNumeroMesa] = useState('');
   const [nombreCliente, setNombreCliente] = useState('');
-  const [telefonoCliente, setTelefonoCliente] = useState('');
   const [metodoPago, setMetodoPago] = useState<'efectivo' | 'mercadopago'>('efectivo');
   const [enviando, setEnviando] = useState(false);
 
@@ -55,15 +54,10 @@ export default function CarritoPage() {
         alert(`Estos productos no están disponibles para Take Away: ${nombres}. Quitalos del carrito o elegí "Consumo en Mesa".`);
         return;
       }
-
-      if (telefonoCliente.trim()) {
-        const soloDigitos = telefonoCliente.replace(/\D/g, '');
-        if (soloDigitos.length < 8 || soloDigitos.length > 15) {
-          alert("El teléfono parece inválido. Dejalo vacío o ingresá un número válido (ej: 11 2345-6789).");
-          return;
-        }
-      }
     }
+
+    // Take Away siempre requiere MercadoPago
+    const metodoPagoFinal = tipoPedido === 'takeaway' ? 'mercadopago' : metodoPago;
 
     setEnviando(true);
 
@@ -74,8 +68,8 @@ export default function CarritoPage() {
           tipo: tipoPedido,
           mesa_numero: tipoPedido === 'mesa' ? parseInt(numeroMesa, 10) : null,
           cliente_nombre: tipoPedido === 'takeaway' ? nombreCliente.trim() : null,
-          cliente_telefono: tipoPedido === 'takeaway' && telefonoCliente.trim() ? telefonoCliente.trim() : null,
-          metodo_pago: metodoPago,
+          cliente_telefono: null,
+          metodo_pago: metodoPagoFinal,
           pagado: false,
           total,
         })
@@ -115,10 +109,9 @@ export default function CarritoPage() {
       setTipoPedido(null);
       setNumeroMesa('');
       setNombreCliente('');
-      setTelefonoCliente('');
       setMesaQr(null);
 
-      if (metodoPago === 'mercadopago') {
+      if (metodoPagoFinal === 'mercadopago') {
         const res = await fetch('/api/mercadopago', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -158,7 +151,7 @@ export default function CarritoPage() {
       {/* Fondo con pattern + overlay crema para suavizar */}
       <div className="absolute inset-0 bg-[#FDF6E3]" />
       <div className="absolute inset-0 bg-[url('/pattern-fondo.png')] bg-repeat pointer-events-none" />
-            <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
+      <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
 
       {/* Contenido */}
       <div className="relative z-10">
@@ -174,7 +167,7 @@ export default function CarritoPage() {
         </header>
 
         <main className="max-w-3xl mx-auto px-4 py-8">
-            {items.length === 0 ? (
+          {items.length === 0 ? (
             <div className="text-center py-10 bg-white/70 backdrop-blur-sm rounded-3xl px-8 max-w-xs mx-auto">
               <h2 className="text-xl font-bold text-gray-700 mb-4">Tu carrito está vacío</h2>
               <Link href="/menu" className="bg-[#4A5D23] text-white px-6 py-3 rounded-full font-bold hover:bg-[#3a4a1b] transition-colors">
@@ -276,27 +269,13 @@ export default function CarritoPage() {
               </button>
 
               {tipoPedido === 'takeaway' && (
-                <>
-                  <input
-                    type="text"
-                    placeholder="Nombre y apellido *"
-                    value={nombreCliente}
-                    onChange={(e) => setNombreCliente(e.target.value)}
-                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
-                  />
-                  <div>
-                    <input
-                      type="tel"
-                      placeholder="Teléfono (opcional) — para avisarte cuando esté listo"
-                      value={telefonoCliente}
-                      onChange={(e) => setTelefonoCliente(e.target.value)}
-                      className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
-                    />
-                    <p className="text-xs text-gray-400 mt-1">
-                      Lo usamos solo para avisarte cuando tu pedido está listo. No compartimos tus datos.
-                    </p>
-                  </div>
-                </>
+                <input
+                  type="text"
+                  placeholder="Nombre y apellido *"
+                  value={nombreCliente}
+                  onChange={(e) => setNombreCliente(e.target.value)}
+                  className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                />
               )}
             </div>
 
@@ -305,17 +284,19 @@ export default function CarritoPage() {
               <div className="mt-6">
                 <h3 className="text-sm font-bold text-gray-700 mb-2">¿Cómo vas a pagar?</h3>
                 <div className="flex flex-col gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setMetodoPago('efectivo')}
-                    className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-colors ${metodoPago === 'efectivo' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
-                  >
-                    <Banknote size={20} className="text-[#4A5D23]" />
-                    <div>
-                      <p className="font-bold text-sm">Pagar en el local (efectivo)</p>
-                      <p className="text-xs text-gray-500">Pagás cuando retirás o te lo llevamos</p>
-                    </div>
-                  </button>
+                  {tipoPedido === 'mesa' && (
+                    <button
+                      type="button"
+                      onClick={() => setMetodoPago('efectivo')}
+                      className={`flex items-center gap-3 p-3 rounded-xl border-2 text-left transition-colors ${metodoPago === 'efectivo' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
+                    >
+                      <Banknote size={20} className="text-[#4A5D23]" />
+                      <div>
+                        <p className="font-bold text-sm">Pagar en el local (efectivo)</p>
+                        <p className="text-xs text-gray-500">Pagás cuando pedís la cuenta</p>
+                      </div>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setMetodoPago('mercadopago')}
@@ -327,6 +308,11 @@ export default function CarritoPage() {
                       <p className="text-xs text-gray-500">Tarjeta, débito o dinero en cuenta</p>
                     </div>
                   </button>
+                  {tipoPedido === 'takeaway' && (
+                    <p className="text-xs text-gray-600 text-center mt-1">
+                      Take Away requiere pago online por MercadoPago
+                    </p>
+                  )}
                 </div>
               </div>
             )}
