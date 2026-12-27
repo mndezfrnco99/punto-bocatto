@@ -23,7 +23,7 @@ export default function WhatsappFloatButton() {
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Contactar por WhatsApp"
-      className="fixed bottom-6 right-6 z-[90] bg-[#25D366] text-white p-4 rounded-full shadow-lg hover:bg-[#1ebe5a] transition-transform hover:scale-110"
+      className="fixed bottom-[4.5rem] right-6 z-[90] bg-[#25D366] text-white p-4 rounded-full shadow-lg hover:bg-[#1ebe5a] transition-all hover:scale-110"
     >
       <WhatsappIcon size={28} />
     </a>
