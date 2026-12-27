@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Clock, ChefHat, CheckCircle, Package, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Clock, ChefHat, CheckCircle, Package, RefreshCw, XCircle } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useCartStore } from '../../store/useCartStore';
 
@@ -16,7 +16,7 @@ type Pedido = {
   metodo_pago: string;
   pagado: boolean;
   total: number;
-  estado: 'pendiente' | 'preparando' | 'listo' | 'entregado';
+  estado: 'pendiente' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
   created_at: string;
 };
 
@@ -39,7 +39,7 @@ export default function PedidoPage() {
   const params = useParams();
   const pedidoId = Number(params.id);
   const router = useRouter();
-  const { setUltimoPedidoId, ultimoPedidoId } = useCartStore();
+  const { setUltimoPedidoId } = useCartStore();
 
   const [pedido, setPedido] = useState<Pedido | null>(null);
   const [items, setItems] = useState<PedidoItem[]>([]);
@@ -47,7 +47,7 @@ export default function PedidoPage() {
   const [error, setError] = useState<string | null>(null);
   const [refrescando, setRefrescando] = useState(false);
 
-  const cargarPedido = async (esAutoRefresh = false) => {
+  const cargarPedido = useCallback(async (esAutoRefresh = false) => {
     if (!esAutoRefresh) setCargando(true);
     setRefrescando(true);
 
@@ -59,6 +59,7 @@ export default function PedidoPage() {
 
     if (pedidoError || !pedidoData) {
       setError('No pudimos encontrar tu pedido.');
+      setPedido(null);
       setCargando(false);
       setRefrescando(false);
       return;
@@ -74,19 +75,24 @@ export default function PedidoPage() {
     setError(null);
     setCargando(false);
     setRefrescando(false);
-  };
+  }, [pedidoId]);
 
   useEffect(() => {
     if (!isNaN(pedidoId)) cargarPedido();
-  }, [pedidoId]);
+  }, [pedidoId, cargarPedido]);
 
+  // Polling cada 5s, pero se detiene si el pedido está cancelado o entregado
   useEffect(() => {
+    if (isNaN(pedidoId)) return;
+    const debePollear = pedido && pedido.estado !== 'cancelado' && pedido.estado !== 'entregado';
+    if (!debePollear) return;
+
     const intervalo = setInterval(() => {
-      if (!isNaN(pedidoId)) cargarPedido(true);
+      cargarPedido(true);
     }, 5000);
 
     return () => clearInterval(intervalo);
-  }, [pedidoId]);
+  }, [pedidoId, pedido, cargarPedido]);
 
   if (cargando) {
     return (
@@ -119,6 +125,7 @@ export default function PedidoPage() {
     );
   }
 
+  const esCancelado = pedido.estado === 'cancelado';
   const estadoActual = ESTADOS.find((e) => e.valor === pedido.estado) || ESTADOS[0];
   const IconoEstado = estadoActual.icon;
 
@@ -153,36 +160,54 @@ export default function PedidoPage() {
 
         <main className="max-w-3xl mx-auto px-4 py-8">
           {/* Estado actual */}
-          <div className={`bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-6`}>
-            <div className="flex items-center gap-3 mb-2">
-              <div className={`p-2 rounded-full ${estadoActual.bg} ${estadoActual.color}`}>
-                <IconoEstado size={24} />
+          {esCancelado ? (
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-red-200 mb-6">
+              <div className="flex items-center gap-3">
+                <div className="p-2 rounded-full bg-red-100 text-red-700">
+                  <XCircle size={24} />
+                </div>
+                <div className="flex-grow">
+                  <h2 className="text-2xl font-serif font-bold text-red-700">
+                    Pedido cancelado
+                  </h2>
+                  <p className="text-sm text-gray-500">
+                    Este pedido fue cancelado. Si tenés dudas, consultanos en el local.
+                  </p>
+                </div>
               </div>
-              <div className="flex-grow">
-                <h2 className={`text-2xl font-serif font-bold ${estadoActual.color}`}>
-                  {estadoActual.label}
-                </h2>
-                <p className="text-sm text-gray-500">{estadoActual.desc}</p>
-              </div>
-              <RefreshCw size={18} className={`text-gray-400 ${refrescando ? 'animate-spin' : ''}`} />
             </div>
+          ) : (
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-6">
+              <div className="flex items-center gap-3 mb-2">
+                <div className={`p-2 rounded-full ${estadoActual.bg} ${estadoActual.color}`}>
+                  <IconoEstado size={24} />
+                </div>
+                <div className="flex-grow">
+                  <h2 className={`text-2xl font-serif font-bold ${estadoActual.color}`}>
+                    {estadoActual.label}
+                  </h2>
+                  <p className="text-sm text-gray-500">{estadoActual.desc}</p>
+                </div>
+                <RefreshCw size={18} className={`text-gray-400 ${refrescando ? 'animate-spin' : ''}`} />
+              </div>
 
-            {/* Barra de progreso */}
-            <div className="mt-4 flex items-center gap-1">
-              {ESTADOS.map((e, idx) => {
-                const actualIdx = ESTADOS.findIndex((x) => x.valor === pedido.estado);
-                const completado = idx <= actualIdx;
-                return (
-                  <div key={e.valor} className="flex-grow">
-                    <div className={`h-1.5 rounded-full ${completado ? 'bg-[#4A5D23]' : 'bg-gray-200'}`} />
-                    <p className={`text-[10px] mt-1 text-center font-bold ${completado ? 'text-[#4A5D23]' : 'text-gray-400'}`}>
-                      {e.label}
-                    </p>
-                  </div>
-                );
-              })}
+              {/* Barra de progreso */}
+              <div className="mt-4 flex items-center gap-1">
+                {ESTADOS.map((e, idx) => {
+                  const actualIdx = ESTADOS.findIndex((x) => x.valor === pedido.estado);
+                  const completado = idx <= actualIdx;
+                  return (
+                    <div key={e.valor} className="flex-grow">
+                      <div className={`h-1.5 rounded-full ${completado ? 'bg-[#4A5D23]' : 'bg-gray-200'}`} />
+                      <p className={`text-[10px] mt-1 text-center font-bold ${completado ? 'text-[#4A5D23]' : 'text-gray-400'}`}>
+                        {e.label}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Info del pedido */}
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-6">
@@ -239,23 +264,39 @@ export default function PedidoPage() {
             </Link>
           </div>
 
-           <p className="text-xs text-gray-800 text-center mt-6">
-            Esta página se actualiza automáticamente cada 5 segundos.
-            {pedido.estado === 'entregado' && (
-              <>
-                <br />
+          {!esCancelado && (
+            <p className="text-xs text-gray-800 text-center mt-6">
+              Esta página se actualiza automáticamente cada 5 segundos.
+              {pedido.estado === 'entregado' && (
+                <>
+                  <br />
                   <button
-                  onClick={() => {
+                    onClick={() => {
+                      setUltimoPedidoId(null);
+                      router.push('/menu');
+                    }}
+                    className="mt-2 text-[#4A5D23] font-bold underline"
+                  >
+                    Ya lo recibí, cerrar seguimiento
+                  </button>
+                </>
+              )}
+            </p>
+          )}
+
+          {esCancelado && (
+            <p className="text-xs text-gray-800 text-center mt-6">
+              <button
+                onClick={() => {
                   setUltimoPedidoId(null);
                   router.push('/menu');
-                  }}
-                  className="mt-2 text-[#4A5D23] font-bold underline"
-                >
-                  Ya lo recibí, cerrar seguimiento
-                </button>
-              </>
-            )}
-          </p>
+                }}
+                className="mt-2 text-[#4A5D23] font-bold underline"
+              >
+                Cerrar y volver al menú
+              </button>
+            </p>
+          )}
         </main>
 
       </div>

@@ -2,7 +2,16 @@
 
 import { useState, useEffect, useRef } from 'react';
 import { supabase } from '../../lib/supabase';
-import { RefreshCw, Clock, CheckCircle, ChefHat, Package, DollarSign } from 'lucide-react';
+import {
+  RefreshCw,
+  Clock,
+  CheckCircle,
+  ChefHat,
+  Package,
+  DollarSign,
+  XCircle,
+  Trash2,
+} from 'lucide-react';
 
 type Pedido = {
   id: number;
@@ -13,7 +22,7 @@ type Pedido = {
   metodo_pago: 'efectivo' | 'mercadopago' | string;
   pagado: boolean;
   total: number;
-  estado: 'pendiente' | 'preparando' | 'listo' | 'entregado';
+  estado: 'pendiente' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
   created_at: string;
 };
 
@@ -33,12 +42,22 @@ const ESTADOS: { valor: Pedido['estado']; label: string; color: string; icon: an
   { valor: 'entregado', label: 'Entregado', color: 'bg-gray-100 text-gray-600', icon: Package },
 ];
 
+// Estado extra solo para el filtro (no se muestra como botón de progreso en la card)
+const FILTRO_CANCELADO = {
+  valor: 'cancelado' as Pedido['estado'],
+  label: 'Cancelado',
+  color: 'bg-red-100 text-red-700',
+  icon: XCircle,
+};
+
 export default function AdminPedidosPage() {
   const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [items, setItems] = useState<PedidoItem[]>([]);
   const [cargando, setCargando] = useState(true);
   const [actualizandoId, setActualizandoId] = useState<number | null>(null);
   const [actualizandoPagoId, setActualizandoPagoId] = useState<number | null>(null);
+  const [cancelandoId, setCancelandoId] = useState<number | null>(null);
+  const [eliminandoId, setEliminandoId] = useState<number | null>(null);
   const [filtroEstado, setFiltroEstado] = useState<'todos' | Pedido['estado']>('todos');
   const [refrescando, setRefrescando] = useState(false);
   const [notificacionesActivas, setNotificacionesActivas] = useState(false);
@@ -135,7 +154,7 @@ export default function AdminPedidosPage() {
 
     pedidosVistosRef.current = new Set(pedidosNuevos.map((p) => p.id));
 
-    setPedidos(pedidosNuevos);
+    setPedidos(pedidosNuevos as Pedido[]);
     setItems(itemsData || []);
     setCargando(false);
     setRefrescando(false);
@@ -190,6 +209,69 @@ export default function AdminPedidosPage() {
     setActualizandoPagoId(null);
   };
 
+  const cancelarPedido = async (pedidoId: number) => {
+    if (
+      !confirm(
+        `¿Seguro querés CANCELAR el pedido #${pedidoId}?\n\nEl pedido va a quedar registrado como "Cancelado" y el cliente lo va a ver así en su seguimiento.`
+      )
+    ) {
+      return;
+    }
+
+    setCancelandoId(pedidoId);
+    const { error } = await supabase
+      .from('pedidos')
+      .update({ estado: 'cancelado' })
+      .eq('id', pedidoId);
+
+    if (error) {
+      console.error(error);
+      alert('Error al cancelar: ' + error.message);
+    } else {
+      setPedidos((prev) =>
+        prev.map((p) => (p.id === pedidoId ? { ...p, estado: 'cancelado' } : p))
+      );
+    }
+    setCancelandoId(null);
+  };
+
+  const eliminarPedido = async (pedidoId: number) => {
+    if (
+      !confirm(
+        `¿Seguro querés ELIMINAR el pedido #${pedidoId}?\n\nEsta acción es IRREVERSIBLE. Se van a borrar el pedido y todos sus items de la base de datos.`
+      )
+    ) {
+      return;
+    }
+
+    setEliminandoId(pedidoId);
+
+    // Gracias al ON DELETE CASCADE, al borrar el pedido se borran solos los pedido_items.
+    // Igual borramos los items por las dudas si en algún momento se cambia la FK.
+    const { error: itemsError } = await supabase
+      .from('pedido_items')
+      .delete()
+      .eq('pedido_id', pedidoId);
+
+    if (itemsError) {
+      console.error(itemsError);
+      alert('Error al eliminar items: ' + itemsError.message);
+      setEliminandoId(null);
+      return;
+    }
+
+    const { error } = await supabase.from('pedidos').delete().eq('id', pedidoId);
+
+    if (error) {
+      console.error(error);
+      alert('Error al eliminar pedido: ' + error.message);
+    } else {
+      setPedidos((prev) => prev.filter((p) => p.id !== pedidoId));
+      setItems((prev) => prev.filter((i) => i.pedido_id !== pedidoId));
+    }
+    setEliminandoId(null);
+  };
+
   const pedidosFiltrados =
     filtroEstado === 'todos'
       ? pedidos
@@ -213,6 +295,9 @@ export default function AdminPedidosPage() {
     if (m === 'mercadopago') return 'MercadoPago';
     return m;
   };
+
+  // Lista de estados para el filtro: los 4 normales + cancelado
+  const estadosFiltro = [...ESTADOS, FILTRO_CANCELADO];
 
   return (
     <div>
@@ -255,7 +340,7 @@ export default function AdminPedidosPage() {
         >
           Todos
         </button>
-        {ESTADOS.map((e) => (
+        {estadosFiltro.map((e) => (
           <button
             key={e.valor}
             onClick={() => setFiltroEstado(e.valor)}
@@ -280,13 +365,19 @@ export default function AdminPedidosPage() {
         <div className="flex flex-col gap-4">
           {pedidosFiltrados.map((pedido) => {
             const itemsPedido = getItemsDelPedido(pedido.id);
-            const estadoInfo = ESTADOS.find((e) => e.valor === pedido.estado);
-            const Icono = estadoInfo?.icon || Clock;
+            const estadoInfo =
+              estadosFiltro.find((e) => e.valor === pedido.estado) || ESTADOS[0];
+            const Icono = estadoInfo.icon;
+            const esCancelado = pedido.estado === 'cancelado';
+            const esEntregado = pedido.estado === 'entregado';
+            const puedeCancelar = !esCancelado && !esEntregado;
 
             return (
               <div
                 key={pedido.id}
-                className="bg-white rounded-xl shadow-sm border border-gray-100 p-4"
+                className={`bg-white rounded-xl shadow-sm border p-4 ${
+                  esCancelado ? 'border-red-200 opacity-80' : 'border-gray-100'
+                }`}
               >
                 <div className="flex justify-between items-start flex-wrap gap-4 mb-3">
                   <div>
@@ -294,9 +385,11 @@ export default function AdminPedidosPage() {
                       <h3 className="text-lg font-bold text-gray-800">
                         Pedido #{pedido.id}
                       </h3>
-                      <span className={`text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1 ${estadoInfo?.color}`}>
+                      <span
+                        className={`text-xs font-bold px-2 py-1 rounded-full flex items-center gap-1 ${estadoInfo.color}`}
+                      >
                         <Icono size={12} />
-                        {estadoInfo?.label}
+                        {estadoInfo.label}
                       </span>
                       {pedido.pagado ? (
                         <span className="text-xs font-bold px-2 py-1 rounded-full bg-green-100 text-green-700">
@@ -311,7 +404,9 @@ export default function AdminPedidosPage() {
                     <p className="text-sm text-gray-500">
                       {pedido.tipo === 'mesa'
                         ? `Mesa ${pedido.mesa_numero}`
-                        : `Take Away${pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''}`}{' '}
+                        : `Take Away${
+                            pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''
+                          }`}{' '}
                       • {formatearFecha(pedido.created_at)}
                     </p>
                     {pedido.tipo === 'takeaway' && pedido.cliente_telefono && (
@@ -337,53 +432,78 @@ export default function AdminPedidosPage() {
                     <ul className="flex flex-col gap-1">
                       {itemsPedido.map((item) => (
                         <li
-                         key={item.id}
-                         className="flex justify-between text-sm"
+                          key={item.id}
+                          className="flex justify-between text-sm"
                         >
-                         <span className="text-[#1a1a1a]">
-                          <strong>{item.cantidad}x</strong> {item.nombre}
-                         </span>
-                         <span className="text-gray-700">
-                          ${item.precio * item.cantidad}
-                        </span>
-                      </li>
+                          <span className="text-[#1a1a1a]">
+                            <strong>{item.cantidad}x</strong> {item.nombre}
+                          </span>
+                          <span className="text-gray-700">
+                            ${item.precio * item.cantidad}
+                          </span>
+                        </li>
                       ))}
                     </ul>
                   )}
                 </div>
 
-                <div className="flex gap-2 flex-wrap mb-3">
-                  {ESTADOS.map((e) => {
-                    const esActual = pedido.estado === e.valor;
-                    return (
-                      <button
-                        key={e.valor}
-                        onClick={() => cambiarEstado(pedido.id, e.valor)}
-                        disabled={esActual || actualizandoId === pedido.id}
-                        className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${
-                          esActual
-                            ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                            : 'bg-white border border-gray-300 text-gray-700 hover:bg-[#4A5D23] hover:text-white hover:border-[#4A5D23]'
-                        }`}
-                      >
-                        {e.label}
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* Botones de estado (solo si no está cancelado) */}
+                {!esCancelado && (
+                  <div className="flex gap-2 flex-wrap mb-3">
+                    {ESTADOS.map((e) => {
+                      const esActual = pedido.estado === e.valor;
+                      return (
+                        <button
+                          key={e.valor}
+                          onClick={() => cambiarEstado(pedido.id, e.valor)}
+                          disabled={esActual || actualizandoId === pedido.id}
+                          className={`px-3 py-1 rounded-full text-xs font-bold transition-colors ${
+                            esActual
+                              ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
+                              : 'bg-white border border-gray-300 text-gray-700 hover:bg-[#4A5D23] hover:text-white hover:border-[#4A5D23]'
+                          }`}
+                        >
+                          {e.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
-                <button
-                  onClick={() => togglePagado(pedido.id, pedido.pagado)}
-                  disabled={actualizandoPagoId === pedido.id}
-                  className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-colors disabled:opacity-50 ${
-                    pedido.pagado
-                      ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                      : 'bg-green-600 text-white hover:bg-green-700'
-                  }`}
-                >
-                  <DollarSign size={16} />
-                  {pedido.pagado ? 'Marcar como no pagado' : 'Marcar como pagado'}
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    onClick={() => togglePagado(pedido.id, pedido.pagado)}
+                    disabled={actualizandoPagoId === pedido.id}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold transition-colors disabled:opacity-50 ${
+                      pedido.pagado
+                        ? 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+                        : 'bg-green-600 text-white hover:bg-green-700'
+                    }`}
+                  >
+                    <DollarSign size={16} />
+                    {pedido.pagado ? 'Marcar como no pagado' : 'Marcar como pagado'}
+                  </button>
+
+                  {puedeCancelar && (
+                    <button
+                      onClick={() => cancelarPedido(pedido.id)}
+                      disabled={cancelandoId === pedido.id || eliminandoId === pedido.id}
+                      className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold bg-amber-100 text-amber-800 hover:bg-amber-200 transition-colors disabled:opacity-50"
+                    >
+                      <XCircle size={16} />
+                      {cancelandoId === pedido.id ? 'Cancelando...' : 'Cancelar pedido'}
+                    </button>
+                  )}
+
+                  <button
+                    onClick={() => eliminarPedido(pedido.id)}
+                    disabled={eliminandoId === pedido.id || cancelandoId === pedido.id}
+                    className="flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold bg-red-100 text-red-700 hover:bg-red-200 transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 size={16} />
+                    {eliminandoId === pedido.id ? 'Eliminando...' : 'Eliminar'}
+                  </button>
+                </div>
               </div>
             );
           })}

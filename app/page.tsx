@@ -13,6 +13,13 @@ const InstagramIcon = ({ size = 24, className = "" }) => (
   </svg>
 );
 
+const WhatsappIcon = ({ size = 24, className = "" }) => (
+  <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
+    <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z" />
+    <path d="M9 10a.5.5 0 0 0 1 0V9a.5.5 0 0 0-1 0v1a5 5 0 0 0 5 5h1a.5.5 0 0 0 0-1h-1a.5.5 0 0 0 0 1" />
+  </svg>
+);
+
 // Las dos "hojitas" / vapor del logo, en SVG
 const VaporIcon = ({ className = "" }: { className?: string }) => (
   <svg
@@ -37,7 +44,7 @@ export default function Home() {
       {/* --- BARRA SUPERIOR (Top Bar) --- */}
       <div className="bg-[#4A5D23] text-[#FDF6E3] text-[10px] sm:text-xs py-2 px-4">
         <div className="max-w-7xl mx-auto flex flex-col md:grid md:grid-cols-3 items-center gap-1 md:gap-2">
-          {/* Fila 1: ubicación + ES/IG (en desktop el centro es el horario) */}
+          {/* Fila 1: ubicación + ES/IG/WA (en desktop el centro es el horario) */}
           <div className="w-full flex items-center justify-between md:contents">
             <div className="flex items-center justify-start gap-1.5 min-w-0">
               <MapPin size={12} className="shrink-0" />
@@ -51,6 +58,9 @@ export default function Home() {
               <span className="cursor-pointer hover:text-white font-semibold">ES</span>
               <a href="https://www.instagram.com/punto.bocatto" target="_blank" rel="noopener noreferrer">
                 <InstagramIcon size={14} className="cursor-pointer hover:text-white transition-colors" />
+              </a>
+              <a href="https://wa.me/5493437414309" target="_blank" rel="noopener noreferrer">
+                <WhatsappIcon size={14} className="cursor-pointer hover:text-white transition-colors" />
               </a>
             </div>
           </div>
@@ -220,6 +230,9 @@ export default function Home() {
             <div className="flex items-center justify-center md:justify-end gap-6">
               <a href="https://www.instagram.com/punto.bocatto" target="_blank" rel="noopener noreferrer" className="bg-[#c2185b] p-3 rounded-full text-white hover:bg-[#a0144a] transition-colors">
                 <InstagramIcon size={20} />
+              </a>
+              <a href="https://wa.me/5493437414309" target="_blank" rel="noopener noreferrer" className="bg-[#25D366] p-3 rounded-full text-white hover:bg-[#1ebe5a] transition-colors">
+                <WhatsappIcon size={20} />
               </a>
             </div>
 
