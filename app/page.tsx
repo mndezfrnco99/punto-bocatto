@@ -1,9 +1,11 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ShoppingBag, MapPin, Clock } from 'lucide-react';
 import { useCartStore } from './store/useCartStore';
 import PedidoActivoBanner from './components/PedidoActivoBanner';
+import { getEstadoLocal } from './lib/horario';
 
 const InstagramIcon = ({ size = 24, className = "" }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -20,7 +22,6 @@ const WhatsappIcon = ({ size = 24, className = "" }) => (
   </svg>
 );
 
-// Las dos "hojitas" / vapor del logo, en SVG
 const VaporIcon = ({ className = "" }: { className?: string }) => (
   <svg
     viewBox="0 0 40 80"
@@ -38,17 +39,33 @@ export default function Home() {
   const { items } = useCartStore();
   const totalItems = items.reduce((acc, item) => acc + item.cantidad, 0);
 
+  const [estadoLocal, setEstadoLocal] = useState(getEstadoLocal());
+  useEffect(() => {
+    const intervalo = setInterval(() => setEstadoLocal(getEstadoLocal()), 60000);
+    return () => clearInterval(intervalo);
+  }, []);
+
   return (
     <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 flex flex-col">
 
       {/* --- BARRA SUPERIOR (Top Bar) --- */}
       <div className="bg-[#4A5D23] text-[#FDF6E3] text-[10px] sm:text-xs py-2 px-4">
         <div className="max-w-7xl mx-auto flex flex-col md:grid md:grid-cols-3 items-center gap-1 md:gap-2">
-          {/* Fila 1: ubicación + ES/IG/WA (en desktop el centro es el horario) */}
           <div className="w-full flex items-center justify-between md:contents">
-            <div className="flex items-center justify-start gap-1.5 min-w-0">
-              <MapPin size={12} className="shrink-0" />
-              <span className="truncate">San Martín y Urquiza</span>
+            <div className="flex items-center justify-start gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <MapPin size={12} className="shrink-0" />
+                <span className="truncate">San Martín y Urquiza</span>
+              </div>
+              <span
+                className={`shrink-0 font-bold px-2 py-0.5 rounded-full text-[9px] sm:text-[10px] ${
+                  estadoLocal.abierto
+                    ? 'bg-green-400/90 text-[#1a1a1a]'
+                    : 'bg-red-500/90 text-white'
+                }`}
+              >
+                {estadoLocal.abierto ? 'Abierto' : 'Cerrado'}
+              </span>
             </div>
             <div className="hidden md:flex items-center justify-center gap-2">
               <Clock size={14} className="shrink-0" />
@@ -64,7 +81,6 @@ export default function Home() {
               </a>
             </div>
           </div>
-            {/* Fila 2 (solo mobile): horario alineado con la ubicación */}
           <div className="md:hidden w-full flex items-center justify-start gap-1.5">
             <Clock size={12} className="shrink-0" />
             <span className="truncate">Todos los días de 7:30 a 14hs • 17:30 a 23:30hs</span>
@@ -77,15 +93,16 @@ export default function Home() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-20 md:h-24">
 
-            {/* Izquierda: nav en desktop, espacio vacío en mobile (flex-1) */}
+            {/* Izquierda: nav en desktop */}
             <div className="flex-1 flex items-center justify-start">
-              <nav className="hidden md:flex items-center space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
+              <nav className="hidden md:flex items-center space-x-6 lg:space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
                 <Link href="/" className="hover:text-[#c2185b] transition-colors">INICIO</Link>
                 <Link href="/menu" className="hover:text-[#c2185b] transition-colors">NUESTRA CARTA</Link>
+                <Link href="/reservas" className="hover:text-[#c2185b] transition-colors">RESERVAS</Link>
               </nav>
             </div>
 
-            {/* Centro: logo (no se estira, queda centrado) */}
+            {/* Centro: logo */}
             <div className="flex-shrink-0 flex items-center justify-center pl-3">
               <Link href="/" className="flex items-center gap-1.5 md:gap-2 text-xl md:text-3xl font-serif font-bold text-[#4A5D23] tracking-tighter leading-none">
                 <span className="text-center leading-none">
@@ -95,7 +112,7 @@ export default function Home() {
               </Link>
             </div>
 
-            {/* Derecha: NOSOTROS + HACER PEDIDO + carrito (flex-1 para equilibrar) */}
+            {/* Derecha */}
             <div className="flex-1 flex items-center justify-end gap-3 md:gap-6">
               <Link href="/nosotros" className="hidden lg:block text-sm font-bold tracking-wider text-[#4A5D23] hover:text-[#c2185b] transition-colors">
                 NOSOTROS
@@ -120,7 +137,6 @@ export default function Home() {
       {/* --- SECCIÓN PORTADA (Hero) --- */}
       <main className="flex-grow">
         <section className="relative w-full h-[75vh] min-h-[600px] flex items-center">
-
           <div
             className="absolute inset-0 w-full h-full bg-cover bg-center"
             style={{
@@ -146,16 +162,16 @@ export default function Home() {
                 <Link href="/menu" className="bg-[#4A5D23] text-[#FDF6E3] px-8 py-4 rounded-full font-bold text-lg hover:bg-[#3a4a1b] transition-colors text-center shadow-lg">
                   Ver el Menú
                 </Link>
-                <Link href="/takeaway" className="bg-transparent border-2 border-white text-white px-8 py-4 rounded-full font-bold text-lg hover:bg-white hover:text-[#4A5D23] transition-colors text-center">
-                  Pedir Take Away
+                <Link href="/reservas" className="bg-transparent border-2 border-white text-white px-8 py-4 rounded-full font-bold text-lg hover:bg-white hover:text-[#4A5D23] transition-colors text-center">
+                  Reservar Mesa
                 </Link>
               </div>
             </div>
           </div>
         </section>
 
-        {/* --- MOSAICO DE 4 CUADROS --- */}
-        <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-0">
+        {/* --- MOSAICO DE 5 CUADROS --- */}
+        <section className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-0">
 
           <Link href="/menu" className="group relative h-80 overflow-hidden block">
             <div
@@ -193,6 +209,19 @@ export default function Home() {
               <span className="text-xs font-bold tracking-widest uppercase mb-2 text-[#FDF6E3]">Para llevar</span>
               <h3 className="text-3xl font-serif font-bold mb-4">Take Away</h3>
               <span className="border border-white px-6 py-2 text-sm font-bold uppercase tracking-wider group-hover:bg-white group-hover:text-[#4A5D23] transition-colors">Pedir y Retirar</span>
+            </div>
+          </Link>
+
+          <Link href="/reservas" className="group relative h-80 overflow-hidden block">
+            <div
+              className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
+              style={{ backgroundImage: "url('https://images.unsplash.com/photo-1414235077428-338989a2e8c0?q=80&w=1000&auto=format&fit=crop')" }}
+            ></div>
+            <div className="absolute inset-0 bg-gray-900/70 group-hover:bg-gray-900/80 transition-colors"></div>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
+              <span className="text-xs font-bold tracking-widest uppercase mb-2 text-gray-300">Asegurá tu lugar</span>
+              <h3 className="text-3xl font-serif font-bold mb-4">Reservas</h3>
+              <span className="border border-white px-6 py-2 text-sm font-bold uppercase tracking-wider group-hover:bg-white group-hover:text-gray-900 transition-colors">Reservar Mesa</span>
             </div>
           </Link>
 
@@ -244,7 +273,6 @@ export default function Home() {
         </div>
       </footer>
 
-      {/* Banner de pedido activo (flotante, aparece si hay un pedido en curso) */}
       <PedidoActivoBanner />
 
     </div>

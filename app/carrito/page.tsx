@@ -4,8 +4,9 @@ import { supabase } from '../lib/supabase';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Trash2, Plus, Minus, X, Banknote, CreditCard } from 'lucide-react';
+import { ArrowLeft, Trash2, Plus, Minus, X, Banknote, CreditCard, Lock } from 'lucide-react';
 import { useCartStore } from '../store/useCartStore';
+import { getEstadoLocal } from '../lib/horario';
 
 export default function CarritoPage() {
   const { items, removeItem, addItem, decreaseItem, clearCart, mesaQr, setMesaQr, setUltimoPedidoId } = useCartStore();
@@ -16,6 +17,13 @@ export default function CarritoPage() {
   const [nombreCliente, setNombreCliente] = useState('');
   const [metodoPago, setMetodoPago] = useState<'efectivo' | 'mercadopago'>('efectivo');
   const [enviando, setEnviando] = useState(false);
+
+  // NUEVO: estado local abierto/cerrado
+  const [estadoLocal, setEstadoLocal] = useState(getEstadoLocal());
+  useEffect(() => {
+    const intervalo = setInterval(() => setEstadoLocal(getEstadoLocal()), 60000);
+    return () => clearInterval(intervalo);
+  }, []);
 
   useEffect(() => {
     if (mesaQr) {
@@ -28,6 +36,13 @@ export default function CarritoPage() {
 
   const handleFinalizar = async () => {
     if (enviando) return;
+
+    // NUEVO: bloquear si está cerrado
+    const estado = getEstadoLocal();
+    if (!estado.abierto) {
+      alert(estado.mensaje);
+      return;
+    }
 
     if (!tipoPedido) {
       alert("Por favor, elegí Consumo en Mesa o Take Away.");
@@ -56,7 +71,6 @@ export default function CarritoPage() {
       }
     }
 
-    // Take Away siempre requiere MercadoPago
     const metodoPagoFinal = tipoPedido === 'takeaway' ? 'mercadopago' : metodoPago;
 
     setEnviando(true);
@@ -148,15 +162,11 @@ export default function CarritoPage() {
 
   return (
     <div className="min-h-screen relative font-sans text-gray-800 pb-24">
-      {/* Fondo con pattern + overlay crema para suavizar */}
       <div className="absolute inset-0 bg-[#FDF6E3]" />
       <div className="absolute inset-0 bg-[url('/pattern-fondo.png')] bg-repeat pointer-events-none" />
       <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
 
-      {/* Contenido */}
       <div className="relative z-10">
-
-        {/* Header del Carrito */}
         <header className="bg-[#4A5D23] text-[#FDF6E3] py-4 px-4 sticky top-0 z-50 shadow-md">
           <div className="max-w-3xl mx-auto flex items-center gap-4">
             <Link href="/menu" className="hover:text-white transition-colors">
@@ -179,12 +189,10 @@ export default function CarritoPage() {
               {items.map((item) => (
                 <div key={item.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
                   <img src={item.imagen} alt={item.nombre} className="w-20 h-20 object-cover rounded-lg" />
-                  
                   <div className="flex-grow">
                     <h3 className="font-bold text-lg">{item.nombre}</h3>
                     <p className="text-[#4A5D23] font-bold">${item.precio}</p>
                   </div>
-
                   <div className="flex items-center gap-3 bg-[#FDF6E3] px-3 py-1 rounded-full border border-gray-200">
                     <button onClick={() => decreaseItem(item.id)} className="text-gray-500 hover:text-red-500">
                       <Minus size={16} />
@@ -202,14 +210,14 @@ export default function CarritoPage() {
                   <span>Total:</span>
                   <span className="text-[#4A5D23]">${total}</span>
                 </div>
-                
-                <button 
+
+                <button
                   onClick={() => setIsModalOpen(true)}
                   className="w-full bg-[#c2185b] text-white py-4 rounded-full font-bold text-lg hover:bg-[#a0144a] transition-colors shadow-lg"
                 >
                   Finalizar Pedido
                 </button>
-                
+
                 <button onClick={clearCart} className="w-full mt-4 flex items-center justify-center gap-2 text-gray-500 hover:text-red-500 transition-colors text-sm">
                   <Trash2 size={16} /> Vaciar Carrito
                 </button>
@@ -217,22 +225,28 @@ export default function CarritoPage() {
             </div>
           )}
         </main>
-
       </div>
 
-      {/* MODAL DE FINALIZAR PEDIDO */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl relative max-h-[90vh] overflow-y-auto">
-            <button 
+            <button
               onClick={() => setIsModalOpen(false)}
               className="absolute top-4 right-4 text-gray-400 hover:text-gray-700"
             >
               <X size={24} />
             </button>
-            
+
             <h2 className="text-2xl font-serif font-bold text-[#4A5D23] mb-2">¿Cómo querés tu pedido?</h2>
             <p className="text-gray-500 mb-6">Elegí una opción para continuar.</p>
+
+            {/* NUEVO: aviso de cerrado dentro del modal */}
+            {!estadoLocal.abierto && (
+              <div className="bg-red-50 border border-red-300 text-red-700 text-sm font-bold p-3 rounded-lg mb-4 flex items-start gap-2">
+                <Lock size={18} className="shrink-0 mt-0.5" />
+                <span>Estamos cerrados. Horario: 7:30 a 14hs • 17:30 a 23:30hs. No se pueden confirmar pedidos en este momento.</span>
+              </div>
+            )}
 
             {mesaQr && (
               <div className="bg-[#c2185b]/10 border border-[#c2185b] text-[#c2185b] text-sm font-bold p-3 rounded-lg mb-4 text-center">
@@ -241,7 +255,7 @@ export default function CarritoPage() {
             )}
 
             <div className="flex flex-col gap-4">
-              <button 
+              <button
                 onClick={() => setTipoPedido('mesa')}
                 className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPedido === 'mesa' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
               >
@@ -250,17 +264,17 @@ export default function CarritoPage() {
               </button>
 
               {tipoPedido === 'mesa' && (
-                <input 
-                  type="number" 
+                <input
+                  type="number"
                   min="1"
-                  placeholder="Número de Mesa" 
+                  placeholder="Número de Mesa"
                   value={numeroMesa}
                   onChange={(e) => setNumeroMesa(e.target.value)}
                   className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
                 />
               )}
 
-              <button 
+              <button
                 onClick={() => setTipoPedido('takeaway')}
                 className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPedido === 'takeaway' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
               >
@@ -279,7 +293,6 @@ export default function CarritoPage() {
               )}
             </div>
 
-            {/* Selector de método de pago */}
             {tipoPedido && (
               <div className="mt-6">
                 <h3 className="text-sm font-bold text-gray-700 mb-2">¿Cómo vas a pagar?</h3>
@@ -317,21 +330,24 @@ export default function CarritoPage() {
               </div>
             )}
 
-            <button 
+            <button
               onClick={handleFinalizar}
-              disabled={!tipoPedido || enviando}
+              disabled={!tipoPedido || enviando || !estadoLocal.abierto}
               className={`w-full mt-8 py-3 rounded-full font-bold text-lg transition-colors ${
-                !tipoPedido || enviando
+                !tipoPedido || enviando || !estadoLocal.abierto
                   ? 'bg-gray-300 text-gray-500 cursor-not-allowed'
                   : 'bg-[#4A5D23] text-white hover:bg-[#3a4a1b]'
               }`}
             >
-              {enviando ? 'Guardando pedido...' : 'Confirmar Pedido'}
+              {!estadoLocal.abierto
+                ? 'Cerrado — No se puede pedir'
+                : enviando
+                ? 'Guardando pedido...'
+                : 'Confirmar Pedido'}
             </button>
           </div>
         </div>
       )}
-
     </div>
   );
 }

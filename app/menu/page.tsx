@@ -7,6 +7,7 @@ import { ShoppingBag, ArrowLeft, Plus } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useCartStore } from '../store/useCartStore';
 import PedidoActivoBanner from '../components/PedidoActivoBanner';
+import { getEstadoLocal } from '../lib/horario';
 
 type ProductoDB = {
   id: number;
@@ -19,7 +20,6 @@ type ProductoDB = {
   permite_takeaway: boolean;
 };
 
-// Las dos "hojitas" / vapor del logo, en SVG (mismo dibujo que en la home)
 const VaporIcon = ({ className = "" }: { className?: string }) => (
   <svg
     viewBox="0 0 40 80"
@@ -45,7 +45,13 @@ function MenuPageInner() {
   const productosFiltrados = productos.filter(p => p.categoria === categoriaActiva);
   const totalItems = items.reduce((acc, item) => acc + item.cantidad, 0);
 
-  // Leer ?mesa=X de la URL y guardarlo en el store
+  // NUEVO: estado local abierto/cerrado
+  const [estadoLocal, setEstadoLocal] = useState(getEstadoLocal());
+  useEffect(() => {
+    const intervalo = setInterval(() => setEstadoLocal(getEstadoLocal()), 60000);
+    return () => clearInterval(intervalo);
+  }, []);
+
   useEffect(() => {
     const mesaParam = searchParams.get('mesa');
     if (mesaParam) {
@@ -77,24 +83,18 @@ function MenuPageInner() {
 
   return (
     <div className="min-h-screen relative font-sans text-gray-800 pb-24">
-      {/* Fondo con pattern + overlay crema para suavizar */}
       <div className="absolute inset-0 bg-[#FDF6E3]" />
       <div className="absolute inset-0 bg-[url('/pattern-fondo.png')] bg-repeat pointer-events-none" />
       <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
 
-      {/* Contenido */}
       <div className="relative z-10">
-
-        {/* Header del Menú */}
         <header className="bg-[#4A5D23] text-[#FDF6E3] py-3 md:py-4 px-4 sticky top-0 z-50 shadow-md">
           <div className="max-w-7xl mx-auto grid grid-cols-3 items-center">
-            {/* Izquierda: volver */}
             <Link href="/" className="flex items-center gap-2 hover:text-white transition-colors justify-start">
               <ArrowLeft size={20} />
               <span className="font-bold text-xs md:text-sm tracking-wider hidden md:block">VOLVER AL INICIO</span>
             </Link>
 
-            {/* Centro: logo clicable + hojitas (siempre texto + SVG) */}
             <Link
               href="/"
               className="flex items-center justify-center gap-1.5 md:gap-2 text-lg md:text-2xl font-serif font-bold text-center hover:text-white transition-colors"
@@ -103,7 +103,6 @@ function MenuPageInner() {
               <VaporIcon className="h-12 w-7 md:h-10 md:w-5 text-[#FDF6E3]" />
             </Link>
 
-            {/* Derecha: carrito */}
             <div className="flex justify-end">
               <Link href="/carrito" className="relative hover:text-white transition-colors">
                 <ShoppingBag size={24} />
@@ -121,6 +120,13 @@ function MenuPageInner() {
         {mesaQr && (
           <div className="bg-[#c2185b] text-white text-center py-2 px-4 text-sm font-bold">
             📍 Estás pidiendo desde Mesa {mesaQr}
+          </div>
+        )}
+
+        {/* NUEVO: cartel de Cerrado */}
+        {!estadoLocal.abierto && (
+          <div className="bg-red-600 text-white text-center py-3 px-4 text-sm font-bold">
+            🔒 Estamos cerrados. Podés ver el menú, pero los pedidos se habilitan en horario de atención (7:30 a 14hs • 17:30 a 23:30hs).
           </div>
         )}
 
@@ -143,7 +149,6 @@ function MenuPageInner() {
           </div>
         </div>
 
-        {/* Lista de Productos */}
         <main className="max-w-3xl mx-auto px-4 py-8">
           <h2 className="text-3xl font-serif font-bold text-[#4A5D23] mb-6 border-b-[5px] border-[#4A5D23] pb-2">
             {categoriaActiva}
@@ -197,7 +202,6 @@ function MenuPageInner() {
           )}
         </main>
 
-        {/* Botón Flotante de Carrito */}
         {totalItems > 0 && (
           <div className="fixed bottom-0 left-0 right-0 p-4 bg-white border-t border-gray-200 shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] z-50">
             <div className="max-w-3xl mx-auto">
@@ -209,9 +213,7 @@ function MenuPageInner() {
           </div>
         )}
 
-        {/* Banner de pedido activo */}
         <PedidoActivoBanner />
-
       </div>
     </div>
   );
