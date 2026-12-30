@@ -1,13 +1,19 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useMemo, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { ShoppingBag, ArrowLeft, Plus } from 'lucide-react';
+import { ShoppingBag, ArrowLeft, Plus, Clock } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useCartStore } from '../store/useCartStore';
 import PedidoActivoBanner from '../components/PedidoActivoBanner';
 import { getEstadoLocal } from '../lib/horario';
+import {
+  type Descuento,
+  precioConDescuento,
+  esDescuentoActivo,
+  formatearTiempoRestante,
+} from '../lib/descuentos';
 
 type ProductoDB = {
   id: number;
@@ -37,6 +43,7 @@ const VaporIcon = ({ className = "" }: { className?: string }) => (
 function MenuPageInner() {
   const [categoriaActiva, setCategoriaActiva] = useState("Cafetería");
   const [productos, setProductos] = useState<ProductoDB[]>([]);
+  const [descuentos, setDescuentos] = useState<Descuento[]>([]);
   const [cargando, setCargando] = useState(true);
 
   const { items, addItem, mesaQr, setMesaQr } = useCartStore();
@@ -52,6 +59,13 @@ function MenuPageInner() {
     return () => clearInterval(intervalo);
   }, []);
 
+  // Tick local cada 1s para actualizar timers de descuentos (0 requests)
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const i = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(i);
+  }, []);
+
   useEffect(() => {
     const mesaParam = searchParams.get('mesa');
     if (mesaParam) {
@@ -63,23 +77,34 @@ function MenuPageInner() {
   }, [searchParams, setMesaQr]);
 
   useEffect(() => {
-    const fetchProductos = async () => {
-      const { data, error } = await supabase
-        .from('productos')
-        .select('*')
-        .eq('disponible', true)
-        .order('id');
+    const fetchDatos = async () => {
+      const [{ data: prodData, error: prodErr }, { data: descData, error: descErr }] =
+        await Promise.all([
+          supabase.from('productos').select('*').eq('disponible', true).order('id'),
+          supabase.from('descuentos').select('*').eq('activo', true),
+        ]);
 
-      if (error) {
-        console.error('Error cargando productos:', error);
-      } else {
-        setProductos(data || []);
-      }
+      if (prodErr) console.error('Error cargando productos:', prodErr);
+      if (descErr) console.error('Error cargando descuentos:', descErr);
+
+      setProductos(prodData || []);
+      setDescuentos(descData || []);
       setCargando(false);
     };
 
-    fetchProductos();
+    fetchDatos();
   }, []);
+
+  // Mapa producto_id -> descuento activo ahora
+  const descuentosActivos = useMemo(() => {
+    const map: Record<number, Descuento> = {};
+    descuentos.forEach((d) => {
+      if (esDescuentoActivo(d, now)) {
+        map[d.producto_id] = d;
+      }
+    });
+    return map;
+  }, [descuentos, now]);
 
   return (
     <div className="min-h-screen relative font-sans text-gray-800 pb-24">
@@ -162,6 +187,11 @@ function MenuPageInner() {
                 const sinDelivery = !producto.permite_delivery;
                 const soloLocal = sinTakeaway && sinDelivery;
 
+                const descuento = descuentosActivos[producto.id];
+                const precioFinal = descuento
+                  ? precioConDescuento(producto.precio, descuento.porcentaje)
+                  : producto.precio;
+
                 return (
                   <div key={producto.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex gap-4 items-center">
                     <img
@@ -172,37 +202,67 @@ function MenuPageInner() {
                     <div className="flex-grow">
                       <h3 className="text-lg font-bold text-gray-900">{producto.nombre}</h3>
                       <p className="text-sm text-gray-500 mb-2">{producto.descripcion}</p>
-                      <div className="flex justify-between items-center">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-xl font-bold text-[#4A5D23]">${producto.precio}</span>
 
-                          {soloLocal && (
-                            <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-1 rounded-full">
-                              Solo consumo en el local
+                      <div className="flex justify-between items-center gap-2 flex-wrap">
+                        <div className="flex flex-col gap-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {descuento ? (
+                              <>
+                                <span className="text-sm text-gray-400 line-through">
+                                  ${producto.precio}
+                                </span>
+                                <span className="text-xl font-bold text-[#c2185b]">
+                                  ${precioFinal}
+                                </span>
+                                <span className="text-[10px] font-bold bg-[#c2185b] text-white px-2 py-0.5 rounded-full">
+                                  -{descuento.porcentaje}%
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-xl font-bold text-[#4A5D23]">
+                                ${producto.precio}
+                              </span>
+                            )}
+                          </div>
+
+                          {descuento && (
+                            <span className="text-[11px] font-bold text-[#c2185b] flex items-center gap-1">
+                              <Clock size={12} /> Termina en {formatearTiempoRestante(descuento.fecha_fin, now)}
                             </span>
                           )}
-                          {!soloLocal && sinTakeaway && (
-                            <span className="text-[10px] font-bold bg-gray-100 text-gray-700 px-2 py-1 rounded-full">
-                              No disponible para Take Away
-                            </span>
-                          )}
-                          {!soloLocal && sinDelivery && (
-                            <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-2 py-1 rounded-full">
-                              No disponible para Delivery
-                            </span>
-                          )}
+
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {soloLocal && (
+                              <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-1 rounded-full">
+                                Solo consumo en el local
+                              </span>
+                            )}
+                            {!soloLocal && sinTakeaway && (
+                              <span className="text-[10px] font-bold bg-gray-100 text-gray-700 px-2 py-1 rounded-full">
+                                No disponible para Take Away
+                              </span>
+                            )}
+                            {!soloLocal && sinDelivery && (
+                              <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-2 py-1 rounded-full">
+                                No disponible para Delivery
+                              </span>
+                            )}
+                          </div>
                         </div>
+
                         <button
                           onClick={() => addItem({
                             id: producto.id,
                             nombre: producto.nombre,
                             descripcion: producto.descripcion || '',
-                            precio: producto.precio,
+                            precio: precioFinal,
                             categoria: producto.categoria,
                             imagen: producto.imagen || '',
                             disponible: producto.disponible,
                             permite_takeaway: producto.permite_takeaway,
                             permite_delivery: producto.permite_delivery,
+                            precio_original: descuento ? producto.precio : undefined,
+                            descuento_fin: descuento ? descuento.fecha_fin : undefined,
                           })}
                           className="bg-[#FDF6E3] text-[#4A5D23] border border-[#4A5D23] p-2 rounded-full hover:bg-[#4A5D23] hover:text-white transition-colors"
                         >

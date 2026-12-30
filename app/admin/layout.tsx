@@ -3,9 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Lock, Package, ClipboardList, LogOut, QrCode, Eye, EyeOff, CalendarDays } from 'lucide-react';
+import { Lock, Package, ClipboardList, LogOut, QrCode, Eye, EyeOff, CalendarDays, Percent } from 'lucide-react';
 
-// Ícono de usuario con anteojos (SVG inline, mismo estilo de línea que lucide)
 const UserGlassesIcon = ({ size = 24, className = "" }: { size?: number; className?: string }) => (
   <svg
     xmlns="http://www.w3.org/2000/svg"
@@ -170,6 +169,16 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             }`}
           >
             <CalendarDays size={16} /> Reservas
+          </Link>
+          <Link
+            href="/admin/descuentos"
+            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-colors whitespace-nowrap ${
+              pathname === '/admin/descuentos'
+                ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
+                : 'text-gray-500 hover:text-[#4A5D23]'
+            }`}
+          >
+            <Percent size={16} /> Descuentos
           </Link>
           <Link
             href="/admin/qr"

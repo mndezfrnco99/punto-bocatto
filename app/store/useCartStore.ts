@@ -5,12 +5,14 @@ export type Producto = {
   id: number;
   nombre: string;
   descripcion: string;
-  precio: number;
+  precio: number; // precio final que se cobra (con descuento si aplica)
   categoria: string;
   imagen: string;
   disponible: boolean;
   permite_takeaway: boolean;
   permite_delivery: boolean;
+  precio_original?: number;   // NUEVO: para mostrar tachado en carrito
+  descuento_fin?: string;     // NUEVO: ISO fecha fin del descuento (para timer en carrito)
 };
 
 type CartItem = Producto & { cantidad: number };

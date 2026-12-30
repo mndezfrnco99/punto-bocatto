@@ -1,11 +1,18 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import Link from 'next/link';
-import { ShoppingBag, MapPin, Clock } from 'lucide-react';
+import { ShoppingBag, MapPin, Clock, Plus, Flame, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCartStore } from './store/useCartStore';
 import PedidoActivoBanner from './components/PedidoActivoBanner';
 import { getEstadoLocal } from './lib/horario';
+import { supabase } from './lib/supabase';
+import {
+  type Descuento,
+  precioConDescuento,
+  esDescuentoActivo,
+  formatearTiempoRestante,
+} from './lib/descuentos';
 
 const InstagramIcon = ({ size = 24, className = "" }) => (
   <svg xmlns="http://www.w3.org/2000/svg" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
@@ -35,8 +42,20 @@ const VaporIcon = ({ className = "" }: { className?: string }) => (
   </svg>
 );
 
+type Producto = {
+  id: number;
+  nombre: string;
+  descripcion: string | null;
+  precio: number;
+  categoria: string;
+  imagen: string | null;
+  disponible: boolean;
+  permite_takeaway: boolean;
+  permite_delivery: boolean;
+};
+
 export default function Home() {
-  const { items } = useCartStore();
+  const { items, addItem } = useCartStore();
   const totalItems = items.reduce((acc, item) => acc + item.cantidad, 0);
 
   const [estadoLocal, setEstadoLocal] = useState(getEstadoLocal());
@@ -44,6 +63,68 @@ export default function Home() {
     const intervalo = setInterval(() => setEstadoLocal(getEstadoLocal()), 60000);
     return () => clearInterval(intervalo);
   }, []);
+
+  const [productos, setProductos] = useState<Producto[]>([]);
+  const [descuentos, setDescuentos] = useState<Descuento[]>([]);
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const i = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(i);
+  }, []);
+
+  useEffect(() => {
+    const cargarOfertas = async () => {
+      const [{ data: prodData }, { data: descData }] = await Promise.all([
+        supabase.from('productos').select('*').eq('disponible', true),
+        supabase.from('descuentos').select('*').eq('activo', true),
+      ]);
+      setProductos(prodData || []);
+      setDescuentos(descData || []);
+    };
+    cargarOfertas();
+  }, []);
+
+  const ofertasActivas = useMemo(() => {
+    const prodMap: Record<number, Producto> = {};
+    productos.forEach((p) => (prodMap[p.id] = p));
+    return descuentos
+      .filter((d) => esDescuentoActivo(d, now) && prodMap[d.producto_id])
+      .map((d) => ({ descuento: d, producto: prodMap[d.producto_id] }));
+  }, [descuentos, productos, now]);
+
+  const carruselRef = useRef<HTMLDivElement>(null);
+  const [puedeIzq, setPuedeIzq] = useState(false);
+  const [puedeDer, setPuedeDer] = useState(false);
+
+  const actualizarFlechas = () => {
+    const el = carruselRef.current;
+    if (!el) return;
+    setPuedeIzq(el.scrollLeft > 2);
+    setPuedeDer(el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+  };
+
+  useEffect(() => {
+    actualizarFlechas();
+    const el = carruselRef.current;
+    if (!el) return;
+    el.addEventListener('scroll', actualizarFlechas);
+    window.addEventListener('resize', actualizarFlechas);
+    return () => {
+      el.removeEventListener('scroll', actualizarFlechas);
+      window.removeEventListener('resize', actualizarFlechas);
+    };
+  }, [ofertasActivas.length]);
+
+  const scrollCarrusel = (dir: 'izq' | 'der') => {
+    const el = carruselRef.current;
+    if (!el) return;
+    const firstCard = el.firstElementChild as HTMLElement | null;
+    const cardWidth = firstCard ? firstCard.offsetWidth : 380;
+    const gap = 16;
+    const desplazamiento = cardWidth + gap;
+    el.scrollBy({ left: dir === 'der' ? desplazamiento : -desplazamiento, behavior: 'smooth' });
+  };
 
   return (
     <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 flex flex-col">
@@ -92,8 +173,6 @@ export default function Home() {
       <header className="bg-[#FDF6E3] sticky top-0 z-50 shadow-sm border-b border-[#4A5D23]/20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-20 md:h-24">
-
-            {/* Izquierda: nav en desktop */}
             <div className="flex-1 flex items-center justify-start">
               <nav className="hidden md:flex items-center space-x-6 lg:space-x-8 text-sm font-bold tracking-wider text-[#4A5D23]">
                 <Link href="/" className="hover:text-[#c2185b] transition-colors">INICIO</Link>
@@ -101,8 +180,6 @@ export default function Home() {
                 <Link href="/reservas" className="hover:text-[#c2185b] transition-colors">RESERVAS</Link>
               </nav>
             </div>
-
-            {/* Centro: logo */}
             <div className="flex-shrink-0 flex items-center justify-center pl-3">
               <Link href="/" className="flex items-center gap-1.5 md:gap-2 text-xl md:text-3xl font-serif font-bold text-[#4A5D23] tracking-tighter leading-none">
                 <span className="text-center leading-none">
@@ -111,8 +188,6 @@ export default function Home() {
                 <VaporIcon className="h-7 w-3.5 md:h-10 md:w-5 text-[#4A5D23]" />
               </Link>
             </div>
-
-            {/* Derecha */}
             <div className="flex-1 flex items-center justify-end gap-3 md:gap-6">
               <Link href="/nosotros" className="hidden lg:block text-sm font-bold tracking-wider text-[#4A5D23] hover:text-[#c2185b] transition-colors">
                 NOSOTROS
@@ -129,7 +204,6 @@ export default function Home() {
                 )}
               </Link>
             </div>
-
           </div>
         </div>
       </header>
@@ -169,6 +243,99 @@ export default function Home() {
             </div>
           </div>
         </section>
+
+        {/* --- SECCIÓN OFERTAS POR TIEMPO LIMITADO --- */}
+        {ofertasActivas.length > 0 && (
+          <section className="bg-[#FDF6E3] py-10 px-4 border-b border-[#4A5D23]/10">
+            <div className="max-w-7xl mx-auto">
+              <div className="flex items-center gap-2 mb-6">
+                <Flame size={24} className="text-[#c2185b]" />
+                <h2 className="text-2xl md:text-3xl font-serif font-bold text-[#4A5D23]">
+                  Ofertas por tiempo limitado
+                </h2>
+              </div>
+
+              <div className="relative">
+                {/* Flecha izquierda */}
+                {puedeIzq && (
+                  <button
+                    onClick={() => scrollCarrusel('izq')}
+                    aria-label="Ver ofertas anteriores"
+                    className="hidden md:flex absolute -left-4 top-1/2 -translate-y-1/2 z-10 bg-[#4A5D23] text-white p-2 rounded-full shadow-lg hover:bg-[#3a4a1b] transition-colors"
+                  >
+                    <ChevronLeft size={22} />
+                  </button>
+                )}
+
+                {/* Flecha derecha */}
+                {puedeDer && (
+                  <button
+                    onClick={() => scrollCarrusel('der')}
+                    aria-label="Ver más ofertas"
+                    className="hidden md:flex absolute -right-4 top-1/2 -translate-y-1/2 z-10 bg-[#4A5D23] text-white p-2 rounded-full shadow-lg hover:bg-[#3a4a1b] transition-colors"
+                  >
+                    <ChevronRight size={22} />
+                  </button>
+                )}
+
+                <div
+                  ref={carruselRef}
+                  className="flex gap-4 overflow-x-auto scroll-smooth snap-x snap-mandatory pb-2 hide-scrollbar"
+                  style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+                >
+                  {ofertasActivas.map(({ descuento, producto }) => {
+                    const precioFinal = precioConDescuento(producto.precio, descuento.porcentaje);
+                    return (
+                      <div
+                        key={`${descuento.id}-${producto.id}`}
+                        className="bg-white rounded-xl shadow-sm border border-[#c2185b]/20 p-4 flex gap-4 items-center snap-start min-w-[320px] sm:min-w-[360px] lg:min-w-[380px] flex-shrink-0"
+                      >
+                        <img
+                          src={producto.imagen || ''}
+                          alt={producto.nombre}
+                          className="w-20 h-20 object-cover rounded-lg shadow-sm shrink-0"
+                        />
+                        <div className="flex-grow min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap mb-1">
+                            <h3 className="font-bold text-gray-900 truncate">{producto.nombre}</h3>
+                            <span className="text-[10px] font-bold bg-[#c2185b] text-white px-2 py-0.5 rounded-full">
+                              -{descuento.porcentaje}%
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="text-xs text-gray-400 line-through">${producto.precio}</span>
+                            <span className="text-lg font-bold text-[#c2185b]">${precioFinal}</span>
+                          </div>
+                          <p className="text-[11px] font-bold text-[#c2185b] flex items-center gap-1 mb-2">
+                            <Clock size={12} /> Termina en {formatearTiempoRestante(descuento.fecha_fin, now)}
+                          </p>
+                          <button
+                            onClick={() => addItem({
+                              id: producto.id,
+                              nombre: producto.nombre,
+                              descripcion: producto.descripcion || '',
+                              precio: precioFinal,
+                              categoria: producto.categoria,
+                              imagen: producto.imagen || '',
+                              disponible: producto.disponible,
+                              permite_takeaway: producto.permite_takeaway,
+                              permite_delivery: producto.permite_delivery,
+                              precio_original: producto.precio,
+                              descuento_fin: descuento.fecha_fin,
+                            })}
+                            className="w-full bg-[#c2185b] text-white px-3 py-2 rounded-full text-sm font-bold hover:bg-[#a0144a] transition-colors flex items-center justify-center gap-1"
+                          >
+                            <Plus size={16} /> Agregar al carrito
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* --- MOSAICO DE 5 CUADROS --- */}
         <section className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-0">

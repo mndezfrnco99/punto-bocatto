@@ -1,12 +1,18 @@
 'use client';
 
 import { supabase } from '../lib/supabase';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Trash2, Plus, Minus, X, Banknote, CreditCard, Lock, Truck } from 'lucide-react';
+import { ArrowLeft, Trash2, Plus, Minus, X, Banknote, CreditCard, Lock, Truck, Clock, Coffee, CupSoda } from 'lucide-react';
 import { useCartStore } from '../store/useCartStore';
 import { getEstadoLocal } from '../lib/horario';
+import {
+  type Descuento,
+  precioConDescuento,
+  esDescuentoActivo,
+  formatearTiempoRestante,
+} from '../lib/descuentos';
 
 export default function CarritoPage() {
   const { items, removeItem, addItem, decreaseItem, clearCart, mesaQr, setMesaQr, setUltimoPedidoId } = useCartStore();
@@ -32,6 +38,13 @@ export default function CarritoPage() {
     return () => clearInterval(intervalo);
   }, []);
 
+  // Tick local para timers de descuento
+  const [now, setNow] = useState(new Date());
+  useEffect(() => {
+    const i = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(i);
+  }, []);
+
   useEffect(() => {
     const cargarCostoEnvio = async () => {
       const { data } = await supabase
@@ -54,7 +67,10 @@ export default function CarritoPage() {
     }
   }, [mesaQr]);
 
-  const subtotal = items.reduce((acc: number, item: any) => acc + (item.precio * item.cantidad), 0);
+  const subtotal = useMemo(
+    () => items.reduce((acc: number, item: any) => acc + (item.precio * item.cantidad), 0),
+    [items]
+  );
   const total = tipoPedido === 'delivery' ? subtotal + costoEnvio : subtotal;
 
   const handleFinalizar = async () => {
@@ -122,11 +138,65 @@ export default function CarritoPage() {
       }
     }
 
-    const metodoPagoFinal = tipoPedido === 'mesa' ? metodoPago : 'mercadopago';
-
     setEnviando(true);
 
     try {
+      // ===== Recalcular precios con descuentos vigentes AHORA =====
+      const idsProductos = items.map((i) => i.id);
+      const [{ data: prodsData }, { data: descsData }] = await Promise.all([
+        supabase.from('productos').select('id, precio').in('id', idsProductos),
+        supabase.from('descuentos').select('*').in('producto_id', idsProductos).eq('activo', true),
+      ]);
+
+      const prodMap: Record<number, { id: number; precio: number }> = {};
+      (prodsData || []).forEach((p: any) => (prodMap[p.id] = { id: p.id, precio: Number(p.precio) }));
+
+      const descActivosMap: Record<number, Descuento> = {};
+      (descsData || []).forEach((d: Descuento) => {
+        if (esDescuentoActivo(d, new Date())) {
+          descActivosMap[d.producto_id] = d;
+        }
+      });
+
+      let huboCambioPrecio = false;
+      const itemsRecalculados = items.map((item) => {
+        const prod = prodMap[item.id];
+        if (!prod) {
+          return {
+            producto_id: item.id,
+            nombre: item.nombre,
+            precio: item.precio,
+            cantidad: item.cantidad,
+          };
+        }
+        const desc = descActivosMap[item.id];
+        const precioActual = desc ? precioConDescuento(prod.precio, desc.porcentaje) : prod.precio;
+        if (precioActual !== item.precio) {
+          huboCambioPrecio = true;
+        }
+        return {
+          producto_id: item.id,
+          nombre: item.nombre,
+          precio: precioActual,
+          cantidad: item.cantidad,
+        };
+      });
+
+      if (huboCambioPrecio) {
+        const ok = confirm(
+          'Algunos descuentos cambiaron o vencieron mientras tenías el carrito abierto. El total se actualizó con los precios vigentes. ¿Querés continuar?'
+        );
+        if (!ok) {
+          setEnviando(false);
+          return;
+        }
+      }
+
+      const subtotalFinal = itemsRecalculados.reduce(
+        (acc, it) => acc + it.precio * it.cantidad,
+        0
+      );
+
       let costoEnvioFinal = 0;
       if (tipoPedido === 'delivery') {
         const { data } = await supabase
@@ -142,8 +212,9 @@ export default function CarritoPage() {
         }
       }
 
-      const totalFinal = tipoPedido === 'delivery' ? subtotal + costoEnvioFinal : subtotal;
+      const totalFinal = tipoPedido === 'delivery' ? subtotalFinal + costoEnvioFinal : subtotalFinal;
 
+      const metodoPagoFinal = tipoPedido === 'mesa' ? metodoPago : 'mercadopago';
       const telDelivery = telefonoCliente.replace(/\D/g, '');
 
       const { data: pedidoData, error: pedidoError } = await supabase
@@ -172,12 +243,12 @@ export default function CarritoPage() {
         return;
       }
 
-      const itemsToInsert = items.map((item) => ({
+      const itemsToInsert = itemsRecalculados.map((it) => ({
         pedido_id: pedidoData.id,
-        producto_id: item.id,
-        nombre: item.nombre,
-        precio: item.precio,
-        cantidad: item.cantidad,
+        producto_id: it.producto_id,
+        nombre: it.nombre,
+        precio: it.precio,
+        cantidad: it.cantidad,
       }));
 
       const { error: itemsError } = await supabase
@@ -212,8 +283,8 @@ export default function CarritoPage() {
           body: JSON.stringify({
             pedidoId: pedidoData.id,
             items: [
-              ...items.map((i) => ({
-                id: i.id,
+              ...itemsRecalculados.map((i) => ({
+                id: i.producto_id,
                 nombre: i.nombre,
                 precio: i.precio,
                 cantidad: i.cantidad,
@@ -276,24 +347,46 @@ export default function CarritoPage() {
             </div>
           ) : (
             <div className="flex flex-col gap-4">
-              {items.map((item) => (
-                <div key={item.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
-                  <img src={item.imagen} alt={item.nombre} className="w-20 h-20 object-cover rounded-lg" />
-                  <div className="flex-grow">
-                    <h3 className="font-bold text-lg">{item.nombre}</h3>
-                    <p className="text-[#4A5D23] font-bold">${item.precio}</p>
+              {items.map((item) => {
+                const tieneDescuento = !!item.precio_original && item.precio_original > item.precio;
+                const descuentoActivoAhora = item.descuento_fin ? new Date(item.descuento_fin).getTime() > now.getTime() : false;
+
+                return (
+                  <div key={item.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex items-center gap-4">
+                    <img src={item.imagen} alt={item.nombre} className="w-20 h-20 object-cover rounded-lg" />
+                    <div className="flex-grow">
+                      <h3 className="font-bold text-lg">{item.nombre}</h3>
+                      {tieneDescuento ? (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-sm text-gray-400 line-through">${item.precio_original}</span>
+                          <span className="text-[#c2185b] font-bold">${item.precio}</span>
+                          {descuentoActivoAhora && item.descuento_fin && (
+                            <span className="text-[10px] font-bold text-[#c2185b] flex items-center gap-1">
+                              <Clock size={10} /> {formatearTiempoRestante(item.descuento_fin, now)}
+                            </span>
+                          )}
+                          {!descuentoActivoAhora && (
+                            <span className="text-[10px] font-bold text-gray-500">
+                              (descuento vencido)
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-[#4A5D23] font-bold">${item.precio}</p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3 bg-[#FDF6E3] px-3 py-1 rounded-full border border-gray-200">
+                      <button onClick={() => decreaseItem(item.id)} className="text-gray-500 hover:text-red-500">
+                        <Minus size={16} />
+                      </button>
+                      <span className="font-bold w-4 text-center">{item.cantidad}</span>
+                      <button onClick={() => addItem(item)} className="text-gray-500 hover:text-[#4A5D23]">
+                        <Plus size={16} />
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex items-center gap-3 bg-[#FDF6E3] px-3 py-1 rounded-full border border-gray-200">
-                    <button onClick={() => decreaseItem(item.id)} className="text-gray-500 hover:text-red-500">
-                      <Minus size={16} />
-                    </button>
-                    <span className="font-bold w-4 text-center">{item.cantidad}</span>
-                    <button onClick={() => addItem(item)} className="text-gray-500 hover:text-[#4A5D23]">
-                      <Plus size={16} />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
 
               <div className="mt-8 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
                 <div className="flex justify-between items-center mb-2 text-lg font-bold">
@@ -358,7 +451,9 @@ export default function CarritoPage() {
                 onClick={() => setTipoPedido('mesa')}
                 className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPedido === 'mesa' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
               >
-                <span className="block font-bold text-lg">Consumo en Mesa</span>
+                <span className="flex items-center gap-2 font-bold text-lg">
+                  <Coffee size={18} className="text-[#4A5D23]" /> Consumo en Mesa
+                </span>
                 <span className="text-sm text-gray-500">Me quedo a comer en el local</span>
               </button>
 
@@ -377,7 +472,9 @@ export default function CarritoPage() {
                 onClick={() => setTipoPedido('takeaway')}
                 className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPedido === 'takeaway' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
               >
-                <span className="block font-bold text-lg">Take Away</span>
+                <span className="flex items-center gap-2 font-bold text-lg">
+                  <CupSoda size={18} className="text-[#4A5D23]" /> Take Away
+                </span>
                 <span className="text-sm text-gray-500">Paso a retirar por el local</span>
               </button>
 
