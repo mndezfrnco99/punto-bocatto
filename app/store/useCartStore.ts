@@ -10,6 +10,7 @@ export type Producto = {
   imagen: string;
   disponible: boolean;
   permite_takeaway: boolean;
+  permite_delivery: boolean;
 };
 
 type CartItem = Producto & { cantidad: number };

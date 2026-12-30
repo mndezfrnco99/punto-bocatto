@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, Trash2, Plus, Minus, X, Banknote, CreditCard, Lock } from 'lucide-react';
+import { ArrowLeft, Trash2, Plus, Minus, X, Banknote, CreditCard, Lock, Truck } from 'lucide-react';
 import { useCartStore } from '../store/useCartStore';
 import { getEstadoLocal } from '../lib/horario';
 
@@ -12,17 +12,39 @@ export default function CarritoPage() {
   const { items, removeItem, addItem, decreaseItem, clearCart, mesaQr, setMesaQr, setUltimoPedidoId } = useCartStore();
   const router = useRouter();
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [tipoPedido, setTipoPedido] = useState<'mesa' | 'takeaway' | null>(null);
+  const [tipoPedido, setTipoPedido] = useState<'mesa' | 'takeaway' | 'delivery' | null>(null);
   const [numeroMesa, setNumeroMesa] = useState('');
   const [nombreCliente, setNombreCliente] = useState('');
+  const [telefonoCliente, setTelefonoCliente] = useState('');
   const [metodoPago, setMetodoPago] = useState<'efectivo' | 'mercadopago'>('efectivo');
+
+  const [direccion, setDireccion] = useState('');
+  const [entreCalles, setEntreCalles] = useState('');
+  const [barrio, setBarrio] = useState('');
+  const [referenciasEnvio, setReferenciasEnvio] = useState('');
+
+  const [costoEnvio, setCostoEnvio] = useState<number>(2500);
   const [enviando, setEnviando] = useState(false);
 
-  // NUEVO: estado local abierto/cerrado
   const [estadoLocal, setEstadoLocal] = useState(getEstadoLocal());
   useEffect(() => {
     const intervalo = setInterval(() => setEstadoLocal(getEstadoLocal()), 60000);
     return () => clearInterval(intervalo);
+  }, []);
+
+  useEffect(() => {
+    const cargarCostoEnvio = async () => {
+      const { data } = await supabase
+        .from('configuracion')
+        .select('valor')
+        .eq('clave', 'costo_envio')
+        .single();
+      if (data?.valor) {
+        const n = Number(data.valor);
+        if (!isNaN(n)) setCostoEnvio(n);
+      }
+    };
+    cargarCostoEnvio();
   }, []);
 
   useEffect(() => {
@@ -32,12 +54,12 @@ export default function CarritoPage() {
     }
   }, [mesaQr]);
 
-  const total = items.reduce((acc: number, item: any) => acc + (item.precio * item.cantidad), 0);
+  const subtotal = items.reduce((acc: number, item: any) => acc + (item.precio * item.cantidad), 0);
+  const total = tipoPedido === 'delivery' ? subtotal + costoEnvio : subtotal;
 
   const handleFinalizar = async () => {
     if (enviando) return;
 
-    // NUEVO: bloquear si está cerrado
     const estado = getEstadoLocal();
     if (!estado.abierto) {
       alert(estado.mensaje);
@@ -45,7 +67,7 @@ export default function CarritoPage() {
     }
 
     if (!tipoPedido) {
-      alert("Por favor, elegí Consumo en Mesa o Take Away.");
+      alert("Por favor, elegí Consumo en Mesa, Take Away o Delivery.");
       return;
     }
 
@@ -62,7 +84,6 @@ export default function CarritoPage() {
         alert("Por favor, ingresá tu nombre para el pedido Take Away.");
         return;
       }
-
       const noPermitidos = items.filter((item) => item.permite_takeaway === false);
       if (noPermitidos.length > 0) {
         const nombres = noPermitidos.map((i) => i.nombre).join(', ');
@@ -71,21 +92,75 @@ export default function CarritoPage() {
       }
     }
 
-    const metodoPagoFinal = tipoPedido === 'takeaway' ? 'mercadopago' : metodoPago;
+    if (tipoPedido === 'delivery') {
+      if (!nombreCliente.trim()) {
+        alert("Por favor, ingresá tu nombre para el pedido Delivery.");
+        return;
+      }
+      const telLimpio = telefonoCliente.replace(/\D/g, '');
+      if (telLimpio.length < 8 || telLimpio.length > 15) {
+        alert("Por favor, ingresá un teléfono válido (8 a 15 dígitos).");
+        return;
+      }
+      if (!direccion.trim()) {
+        alert("Por favor, ingresá la dirección de entrega (calle y número).");
+        return;
+      }
+      if (!entreCalles.trim()) {
+        alert("Por favor, ingresá entre qué calles está tu domicilio.");
+        return;
+      }
+      if (!barrio.trim()) {
+        alert("Por favor, ingresá tu barrio o localidad.");
+        return;
+      }
+      const noPermitidos = items.filter((item) => item.permite_delivery === false);
+      if (noPermitidos.length > 0) {
+        const nombres = noPermitidos.map((i) => i.nombre).join(', ');
+        alert(`Estos productos no están disponibles para Delivery: ${nombres}. Quitalos del carrito o elegí otra opción.`);
+        return;
+      }
+    }
+
+    const metodoPagoFinal = tipoPedido === 'mesa' ? metodoPago : 'mercadopago';
 
     setEnviando(true);
 
     try {
+      let costoEnvioFinal = 0;
+      if (tipoPedido === 'delivery') {
+        const { data } = await supabase
+          .from('configuracion')
+          .select('valor')
+          .eq('clave', 'costo_envio')
+          .single();
+        if (data?.valor) {
+          const n = Number(data.valor);
+          if (!isNaN(n)) costoEnvioFinal = n;
+        } else {
+          costoEnvioFinal = costoEnvio;
+        }
+      }
+
+      const totalFinal = tipoPedido === 'delivery' ? subtotal + costoEnvioFinal : subtotal;
+
+      const telDelivery = telefonoCliente.replace(/\D/g, '');
+
       const { data: pedidoData, error: pedidoError } = await supabase
         .from('pedidos')
         .insert({
           tipo: tipoPedido,
           mesa_numero: tipoPedido === 'mesa' ? parseInt(numeroMesa, 10) : null,
-          cliente_nombre: tipoPedido === 'takeaway' ? nombreCliente.trim() : null,
-          cliente_telefono: null,
+          cliente_nombre: tipoPedido === 'mesa' ? null : nombreCliente.trim(),
+          cliente_telefono: tipoPedido === 'delivery' ? telDelivery : null,
           metodo_pago: metodoPagoFinal,
           pagado: false,
-          total,
+          total: totalFinal,
+          direccion_cliente: tipoPedido === 'delivery' ? direccion.trim() : null,
+          entre_calles: tipoPedido === 'delivery' ? entreCalles.trim() : null,
+          barrio: tipoPedido === 'delivery' ? barrio.trim() : null,
+          referencias_envio: tipoPedido === 'delivery' ? referenciasEnvio.trim() || null : null,
+          costo_envio: tipoPedido === 'delivery' ? costoEnvioFinal : 0,
         })
         .select()
         .single();
@@ -123,7 +198,12 @@ export default function CarritoPage() {
       setTipoPedido(null);
       setNumeroMesa('');
       setNombreCliente('');
+      setTelefonoCliente('');
       setMesaQr(null);
+      setDireccion('');
+      setEntreCalles('');
+      setBarrio('');
+      setReferenciasEnvio('');
 
       if (metodoPagoFinal === 'mercadopago') {
         const res = await fetch('/api/mercadopago', {
@@ -131,13 +211,23 @@ export default function CarritoPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             pedidoId: pedidoData.id,
-            items: items.map((i) => ({
-              id: i.id,
-              nombre: i.nombre,
-              precio: i.precio,
-              cantidad: i.cantidad,
-            })),
-            total,
+            items: [
+              ...items.map((i) => ({
+                id: i.id,
+                nombre: i.nombre,
+                precio: i.precio,
+                cantidad: i.cantidad,
+              })),
+              ...(tipoPedido === 'delivery' && costoEnvioFinal > 0
+                ? [{
+                    id: 0,
+                    nombre: 'Envío a domicilio',
+                    precio: costoEnvioFinal,
+                    cantidad: 1,
+                  }]
+                : []),
+            ],
+            total: totalFinal,
           }),
         });
         const data = await res.json();
@@ -206,7 +296,17 @@ export default function CarritoPage() {
               ))}
 
               <div className="mt-8 bg-white p-6 rounded-xl shadow-sm border border-gray-100">
-                <div className="flex justify-between items-center mb-4 text-xl font-bold">
+                <div className="flex justify-between items-center mb-2 text-lg font-bold">
+                  <span>Subtotal:</span>
+                  <span className="text-[#4A5D23]">${subtotal}</span>
+                </div>
+                {tipoPedido === 'delivery' && (
+                  <div className="flex justify-between items-center mb-2 text-sm text-gray-600">
+                    <span>Envío:</span>
+                    <span>${costoEnvio}</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center mb-4 text-xl font-bold border-t border-gray-100 pt-3">
                   <span>Total:</span>
                   <span className="text-[#4A5D23]">${total}</span>
                 </div>
@@ -240,7 +340,6 @@ export default function CarritoPage() {
             <h2 className="text-2xl font-serif font-bold text-[#4A5D23] mb-2">¿Cómo querés tu pedido?</h2>
             <p className="text-gray-500 mb-6">Elegí una opción para continuar.</p>
 
-            {/* NUEVO: aviso de cerrado dentro del modal */}
             {!estadoLocal.abierto && (
               <div className="bg-red-50 border border-red-300 text-red-700 text-sm font-bold p-3 rounded-lg mb-4 flex items-start gap-2">
                 <Lock size={18} className="shrink-0 mt-0.5" />
@@ -282,6 +381,16 @@ export default function CarritoPage() {
                 <span className="text-sm text-gray-500">Paso a retirar por el local</span>
               </button>
 
+              <button
+                onClick={() => setTipoPedido('delivery')}
+                className={`p-4 rounded-xl border-2 text-left transition-colors ${tipoPedido === 'delivery' ? 'border-[#4A5D23] bg-[#FDF6E3]' : 'border-gray-200 hover:border-gray-300'}`}
+              >
+                <span className="flex items-center gap-2 font-bold text-lg">
+                  <Truck size={18} className="text-[#4A5D23]" /> Delivery
+                </span>
+                <span className="text-sm text-gray-500">Te lo enviamos a tu casa</span>
+              </button>
+
               {tipoPedido === 'takeaway' && (
                 <input
                   type="text"
@@ -290,6 +399,67 @@ export default function CarritoPage() {
                   onChange={(e) => setNombreCliente(e.target.value)}
                   className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
                 />
+              )}
+
+              {tipoPedido === 'delivery' && (
+                <div className="flex flex-col gap-3">
+                  <input
+                    type="text"
+                    placeholder="Nombre y apellido *"
+                    value={nombreCliente}
+                    onChange={(e) => setNombreCliente(e.target.value)}
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                  />
+                  <input
+                    type="tel"
+                    placeholder="Teléfono / WhatsApp *"
+                    value={telefonoCliente}
+                    onChange={(e) => setTelefonoCliente(e.target.value)}
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Dirección (calle y número) *"
+                    value={direccion}
+                    onChange={(e) => setDireccion(e.target.value)}
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Entre calles *"
+                    value={entreCalles}
+                    onChange={(e) => setEntreCalles(e.target.value)}
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Barrio / Localidad *"
+                    value={barrio}
+                    onChange={(e) => setBarrio(e.target.value)}
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                  />
+                  <textarea
+                    placeholder="Referencias (timbre, piso, color de casa) - opcional"
+                    value={referenciasEnvio}
+                    onChange={(e) => setReferenciasEnvio(e.target.value)}
+                    rows={2}
+                    className="w-full p-3 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+                  />
+                  <div className="bg-[#FDF6E3] border border-[#4A5D23]/20 rounded-lg p-3 text-sm">
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Subtotal</span>
+                      <span className="font-bold">${subtotal}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-gray-600">Envío</span>
+                      <span className="font-bold">${costoEnvio}</span>
+                    </div>
+                    <div className="flex justify-between border-t border-[#4A5D23]/20 mt-2 pt-2">
+                      <span className="font-bold text-[#4A5D23]">Total</span>
+                      <span className="font-bold text-[#4A5D23]">${total}</span>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
 
@@ -321,9 +491,9 @@ export default function CarritoPage() {
                       <p className="text-xs text-gray-500">Tarjeta, débito o dinero en cuenta</p>
                     </div>
                   </button>
-                  {tipoPedido === 'takeaway' && (
+                  {(tipoPedido === 'takeaway' || tipoPedido === 'delivery') && (
                     <p className="text-xs text-gray-600 text-center mt-1">
-                      Take Away requiere pago online por MercadoPago
+                      {tipoPedido === 'takeaway' ? 'Take Away' : 'Delivery'} requiere pago online por MercadoPago
                     </p>
                   )}
                 </div>

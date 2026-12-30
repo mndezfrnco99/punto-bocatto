@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { supabase } from '../../lib/supabase';
-import { Plus, Edit2, Trash2, X, Check, Eye, EyeOff } from 'lucide-react';
+import { Plus, Edit2, Trash2, X, Check, Eye, EyeOff, Truck } from 'lucide-react';
 
 type Producto = {
   id: number;
@@ -13,6 +13,7 @@ type Producto = {
   imagen: string | null;
   disponible: boolean;
   permite_takeaway: boolean;
+  permite_delivery: boolean;
 };
 
 const CATEGORIAS = ['Cafetería', 'Pastelería', 'Tragos'];
@@ -30,9 +31,14 @@ export default function AdminProductosPage() {
     imagen: '',
     disponible: true,
     permite_takeaway: true,
+    permite_delivery: true,
   });
   const [guardando, setGuardando] = useState(false);
   const [eliminandoId, setEliminandoId] = useState<number | null>(null);
+
+  // NUEVO: costo de envío editable
+  const [costoEnvio, setCostoEnvio] = useState<number>(2500);
+  const [guardandoCosto, setGuardandoCosto] = useState(false);
 
   const cargarProductos = async () => {
     setCargando(true);
@@ -49,6 +55,38 @@ export default function AdminProductosPage() {
     cargarProductos();
   }, []);
 
+  // NUEVO: cargar costo de envío desde configuracion
+  useEffect(() => {
+    const cargarCosto = async () => {
+      const { data } = await supabase
+        .from('configuracion')
+        .select('valor')
+        .eq('clave', 'costo_envio')
+        .single();
+      if (data?.valor) {
+        const n = Number(data.valor);
+        if (!isNaN(n)) setCostoEnvio(n);
+      }
+    };
+    cargarCosto();
+  }, []);
+
+  // NUEVO: guardar costo de envío
+  const guardarCostoEnvio = async () => {
+    setGuardandoCosto(true);
+    const { error } = await supabase
+      .from('configuracion')
+      .update({ valor: String(costoEnvio), updated_at: new Date().toISOString() })
+      .eq('clave', 'costo_envio');
+    setGuardandoCosto(false);
+    if (error) {
+      console.error(error);
+      alert('Error al guardar el costo de envío: ' + error.message);
+    } else {
+      alert('Costo de envío actualizado.');
+    }
+  };
+
   const abrirModalNuevo = () => {
     setEditando(null);
     setForm({
@@ -59,6 +97,7 @@ export default function AdminProductosPage() {
       imagen: '',
       disponible: true,
       permite_takeaway: true,
+      permite_delivery: true,
     });
     setModalAbierto(true);
   };
@@ -73,6 +112,7 @@ export default function AdminProductosPage() {
       imagen: p.imagen || '',
       disponible: p.disponible,
       permite_takeaway: p.permite_takeaway,
+      permite_delivery: p.permite_delivery ?? true,
     });
     setModalAbierto(true);
   };
@@ -102,6 +142,7 @@ export default function AdminProductosPage() {
       imagen: form.imagen.trim() || null,
       disponible: form.disponible,
       permite_takeaway: form.permite_takeaway,
+      permite_delivery: form.permite_delivery,
     };
 
     let error;
@@ -168,6 +209,37 @@ export default function AdminProductosPage() {
         </button>
       </div>
 
+      {/* NUEVO: Configuración de envío */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-4 mb-6">
+        <div className="flex items-center justify-between flex-wrap gap-3">
+          <div>
+            <p className="font-bold text-[#4A5D23] flex items-center gap-1">
+              <Truck size={16} /> Costo de envío (Delivery)
+            </p>
+            <p className="text-xs text-gray-500">
+              Se suma al total de los pedidos de Delivery.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500">$</span>
+            <input
+              type="number"
+              min={0}
+              value={costoEnvio}
+              onChange={(e) => setCostoEnvio(Number(e.target.value))}
+              className="w-28 p-2 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
+            />
+            <button
+              onClick={guardarCostoEnvio}
+              disabled={guardandoCosto}
+              className="bg-[#4A5D23] text-white px-4 py-2 rounded-full font-bold text-sm hover:bg-[#3a4a1b] transition-colors disabled:opacity-50"
+            >
+              {guardandoCosto ? 'Guardando...' : 'Guardar'}
+            </button>
+          </div>
+        </div>
+      </div>
+
       {cargando ? (
         <p className="text-center text-gray-500 py-12">Cargando...</p>
       ) : productos.length === 0 ? (
@@ -176,7 +248,6 @@ export default function AdminProductosPage() {
         </p>
       ) : (
         <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-          {/* Vista Desktop: tabla */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full">
               <thead className="bg-[#FDF6E3] border-b border-gray-200">
@@ -187,6 +258,7 @@ export default function AdminProductosPage() {
                   <th className="p-3">Precio</th>
                   <th className="p-3">Estado</th>
                   <th className="p-3">Take Away</th>
+                  <th className="p-3">Delivery</th>
                   <th className="p-3 text-right">Acciones</th>
                 </tr>
               </thead>
@@ -238,6 +310,17 @@ export default function AdminProductosPage() {
                         </span>
                       )}
                     </td>
+                    <td className="p-3">
+                      {p.permite_delivery ? (
+                        <span className="text-xs font-bold px-2 py-1 rounded-full bg-purple-100 text-purple-700">
+                          Sí
+                        </span>
+                      ) : (
+                        <span className="text-xs font-bold px-2 py-1 rounded-full bg-red-100 text-red-700">
+                          No
+                        </span>
+                      )}
+                    </td>
                     <td className="p-3 text-right">
                       <div className="flex justify-end gap-2">
                         <button
@@ -261,7 +344,6 @@ export default function AdminProductosPage() {
             </table>
           </div>
 
-          {/* Vista Mobile: tarjetas apiladas */}
           <div className="md:hidden divide-y divide-gray-100">
             {productos.map((p) => (
               <div key={p.id} className="p-4 flex flex-col gap-3">
@@ -308,6 +390,15 @@ export default function AdminProductosPage() {
                       Take Away: No
                     </span>
                   )}
+                  {p.permite_delivery ? (
+                    <span className="text-xs font-bold px-2 py-1 rounded-full bg-purple-100 text-purple-700">
+                      Delivery: Sí
+                    </span>
+                  ) : (
+                    <span className="text-xs font-bold px-2 py-1 rounded-full bg-red-100 text-red-700">
+                      Delivery: No
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex gap-2 justify-end pt-1">
@@ -331,7 +422,6 @@ export default function AdminProductosPage() {
         </div>
       )}
 
-      {/* MODAL */}
       {modalAbierto && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-2xl relative max-h-[90vh] overflow-y-auto">
@@ -447,6 +537,20 @@ export default function AdminProductosPage() {
                 />
                 <span className="text-sm font-bold text-gray-700">
                   Permitir Take Away
+                </span>
+              </label>
+
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={form.permite_delivery}
+                  onChange={(e) =>
+                    setForm({ ...form, permite_delivery: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-[#4A5D23]"
+                />
+                <span className="text-sm font-bold text-gray-700">
+                  Permitir Delivery
                 </span>
               </label>
 

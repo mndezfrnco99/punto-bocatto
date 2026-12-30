@@ -11,17 +11,26 @@ import {
   DollarSign,
   XCircle,
   Trash2,
+  Truck,
+  Share2,
+  Copy,
+  MapPin,
 } from 'lucide-react';
 
 type Pedido = {
   id: number;
-  tipo: 'mesa' | 'takeaway';
+  tipo: 'mesa' | 'takeaway' | 'delivery';
   mesa_numero: number | null;
   cliente_nombre: string | null;
   cliente_telefono: string | null;
   metodo_pago: 'efectivo' | 'mercadopago' | string;
   pagado: boolean;
   total: number;
+  costo_envio: number;
+  direccion_cliente: string | null;
+  entre_calles: string | null;
+  barrio: string | null;
+  referencias_envio: string | null;
   estado: 'pendiente' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
   created_at: string;
 };
@@ -42,7 +51,6 @@ const ESTADOS: { valor: Pedido['estado']; label: string; color: string; icon: an
   { valor: 'entregado', label: 'Entregado', color: 'bg-gray-100 text-gray-600', icon: Package },
 ];
 
-// Estado extra solo para el filtro (no se muestra como botón de progreso en la card)
 const FILTRO_CANCELADO = {
   valor: 'cancelado' as Pedido['estado'],
   label: 'Cancelado',
@@ -105,6 +113,8 @@ export default function AdminPedidosPage() {
     const cuerpo =
       pedido.tipo === 'mesa'
         ? `Mesa ${pedido.mesa_numero} - Total $${pedido.total}`
+        : pedido.tipo === 'delivery'
+        ? `Delivery${pedido.cliente_nombre ? ` (${pedido.cliente_nombre})` : ''} - Total $${pedido.total}`
         : `Take Away${pedido.cliente_nombre ? ` (${pedido.cliente_nombre})` : ''} - Total $${pedido.total}`;
 
     try {
@@ -246,8 +256,6 @@ export default function AdminPedidosPage() {
 
     setEliminandoId(pedidoId);
 
-    // Gracias al ON DELETE CASCADE, al borrar el pedido se borran solos los pedido_items.
-    // Igual borramos los items por las dudas si en algún momento se cambia la FK.
     const { error: itemsError } = await supabase
       .from('pedido_items')
       .delete()
@@ -271,6 +279,44 @@ export default function AdminPedidosPage() {
     }
     setEliminandoId(null);
   };
+
+  const compartirEnvio = async (pedido: Pedido) => {
+  const itemsPedido = getItemsDelPedido(pedido.id);
+  const detalleItems = itemsPedido
+    .map((i) => `• ${i.cantidad}x ${i.nombre}`)
+    .join('\n');
+
+  const texto = [
+    `🚚 Pedido #${pedido.id} — DELIVERY`,
+    `👤 ${pedido.cliente_nombre || 'Sin nombre'}`,
+    pedido.cliente_telefono ? `📞 ${pedido.cliente_telefono}` : '',
+    `📍 ${pedido.direccion_cliente || ''}${pedido.entre_calles ? ` (entre ${pedido.entre_calles})` : ''}`,
+    `🏘️ ${pedido.barrio || ''}`,
+    pedido.referencias_envio ? `📝 Ref: ${pedido.referencias_envio}` : '',
+    `🍽️ ${detalleItems}`,
+    `💵 Total: $${pedido.total} (Envío: $${pedido.costo_envio})`,
+    `💳 Pago: ${pedido.pagado ? '✅ Pagado' : '⏳ Sin pagar'} (${pedido.metodo_pago})`,
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  try {
+    if (typeof navigator !== 'undefined' && (navigator as any).share) {
+      await (navigator as any).share({ title: `Pedido #${pedido.id}`, text: texto });
+    } else {
+      await navigator.clipboard.writeText(texto);
+      alert('Detalles copiados al portapapeles. Pegalos en WhatsApp del delivery.');
+    }
+  } catch (err) {
+    console.error(err);
+    try {
+      await navigator.clipboard.writeText(texto);
+      alert('Detalles copiados al portapapeles. Pegalos en WhatsApp del delivery.');
+    } catch (e2) {
+      alert('No se pudo compartir automáticamente. Copiá manualmente:\n\n' + texto);
+    }
+  }
+};
 
   const pedidosFiltrados =
     filtroEstado === 'todos'
@@ -296,7 +342,6 @@ export default function AdminPedidosPage() {
     return m;
   };
 
-  // Lista de estados para el filtro: los 4 normales + cancelado
   const estadosFiltro = [...ESTADOS, FILTRO_CANCELADO];
 
   return (
@@ -371,6 +416,7 @@ export default function AdminPedidosPage() {
             const esCancelado = pedido.estado === 'cancelado';
             const esEntregado = pedido.estado === 'entregado';
             const puedeCancelar = !esCancelado && !esEntregado;
+            const esDelivery = pedido.tipo === 'delivery';
 
             return (
               <div
@@ -400,16 +446,21 @@ export default function AdminPedidosPage() {
                           💰 {labelMetodoPago(pedido.metodo_pago)} - Sin pagar
                         </span>
                       )}
+                      {esDelivery && (
+                        <span className="text-xs font-bold px-2 py-1 rounded-full bg-purple-100 text-purple-700 flex items-center gap-1">
+                          <Truck size={12} /> Delivery
+                        </span>
+                      )}
                     </div>
                     <p className="text-sm text-gray-500">
                       {pedido.tipo === 'mesa'
                         ? `Mesa ${pedido.mesa_numero}`
-                        : `Take Away${
-                            pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''
-                          }`}{' '}
+                        : pedido.tipo === 'delivery'
+                        ? `Delivery${pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''}`
+                        : `Take Away${pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''}`}{' '}
                       • {formatearFecha(pedido.created_at)}
                     </p>
-                    {pedido.tipo === 'takeaway' && pedido.cliente_telefono && (
+                    {pedido.cliente_telefono && (
                       <p className="text-xs text-gray-500 mt-1">
                         📞 {pedido.cliente_telefono}
                       </p>
@@ -422,6 +473,46 @@ export default function AdminPedidosPage() {
                     </p>
                   </div>
                 </div>
+
+                {esDelivery && (
+                  <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 mb-3 text-sm">
+                    <div className="flex items-start justify-between gap-2 flex-wrap">
+                      <div className="flex-1 min-w-[200px]">
+                        <p className="font-bold text-purple-800 flex items-center gap-1 mb-1">
+                          <MapPin size={14} /> Dirección de envío
+                        </p>
+                        <p className="text-gray-800 font-bold">
+                          {pedido.direccion_cliente || '—'}
+                        </p>
+                        {pedido.entre_calles && (
+                          <p className="text-gray-600 text-xs">
+                            Entre calles: {pedido.entre_calles}
+                          </p>
+                        )}
+                        {pedido.barrio && (
+                          <p className="text-gray-600 text-xs">Barrio: {pedido.barrio}</p>
+                        )}
+                        {pedido.referencias_envio && (
+                          <p className="text-gray-600 text-xs mt-1">
+                            📝 {pedido.referencias_envio}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        onClick={() => compartirEnvio(pedido)}
+                        className="flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-purple-600 text-white hover:bg-purple-700 transition-colors"
+                      >
+                        <Share2 size={12} /> Compartir envío
+                      </button>
+                    </div>
+                    {pedido.costo_envio > 0 && (
+                      <div className="mt-2 pt-2 border-t border-purple-200 flex justify-between text-xs">
+                        <span className="text-gray-600">Costo de envío:</span>
+                        <span className="font-bold text-purple-800">${pedido.costo_envio}</span>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="bg-[#FDF6E3] rounded-lg p-3 mb-4">
                   {itemsPedido.length === 0 ? (
@@ -447,7 +538,6 @@ export default function AdminPedidosPage() {
                   )}
                 </div>
 
-                {/* Botones de estado (solo si no está cancelado) */}
                 {!esCancelado && (
                   <div className="flex gap-2 flex-wrap mb-3">
                     {ESTADOS.map((e) => {

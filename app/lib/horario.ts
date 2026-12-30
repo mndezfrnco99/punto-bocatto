@@ -6,8 +6,8 @@ export type EstadoLocal = {
 };
 
 // Horarios: 7:30 a 14:00 y 17:30 a 23:30
-// Margen de tolerancia: 15 minutos después del cierre
-const MARGEN_MINUTOS = 15;
+// Margen de tolerancia: 0 minutos (corte exacto en el cierre)
+const MARGEN_MINUTOS = 0;
 
 function estaEnRango(minutosActuales: number, inicio: number, fin: number, margen: number): boolean {
   return minutosActuales >= inicio && minutosActuales <= fin + margen;

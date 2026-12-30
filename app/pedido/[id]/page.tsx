@@ -3,19 +3,24 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, Clock, ChefHat, CheckCircle, Package, RefreshCw, XCircle } from 'lucide-react';
+import { ArrowLeft, Clock, ChefHat, CheckCircle, Package, RefreshCw, XCircle, Truck } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useCartStore } from '../../store/useCartStore';
 
 type Pedido = {
   id: number;
-  tipo: 'mesa' | 'takeaway';
+  tipo: 'mesa' | 'takeaway' | 'delivery';
   mesa_numero: number | null;
   cliente_nombre: string | null;
   cliente_telefono: string | null;
   metodo_pago: string;
   pagado: boolean;
   total: number;
+  costo_envio: number;
+  direccion_cliente: string | null;
+  entre_calles: string | null;
+  barrio: string | null;
+  referencias_envio: string | null;
   estado: 'pendiente' | 'preparando' | 'listo' | 'entregado' | 'cancelado';
   created_at: string;
 };
@@ -81,7 +86,6 @@ export default function PedidoPage() {
     if (!isNaN(pedidoId)) cargarPedido();
   }, [pedidoId, cargarPedido]);
 
-  // Polling cada 5s, pero se detiene si el pedido está cancelado o entregado
   useEffect(() => {
     if (isNaN(pedidoId)) return;
     const debePollear = pedido && pedido.estado !== 'cancelado' && pedido.estado !== 'entregado';
@@ -141,12 +145,10 @@ export default function PedidoPage() {
 
   return (
     <div className="min-h-screen relative font-sans text-gray-800 pb-12">
-      {/* Fondo con pattern + overlay crema */}
       <div className="absolute inset-0 bg-[#FDF6E3]" />
       <div className="absolute inset-0 bg-[url('/pattern-fondo.png')] bg-repeat pointer-events-none" />
       <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
 
-      {/* Contenido */}
       <div className="relative z-10">
 
         <header className="bg-[#4A5D23] text-[#FDF6E3] py-4 px-4 sticky top-0 z-50 shadow-md">
@@ -159,7 +161,6 @@ export default function PedidoPage() {
         </header>
 
         <main className="max-w-3xl mx-auto px-4 py-8">
-          {/* Estado actual */}
           {esCancelado ? (
             <div className="bg-white rounded-2xl p-6 shadow-sm border border-red-200 mb-6">
               <div className="flex items-center gap-3">
@@ -191,7 +192,6 @@ export default function PedidoPage() {
                 <RefreshCw size={18} className={`text-gray-400 ${refrescando ? 'animate-spin' : ''}`} />
               </div>
 
-              {/* Barra de progreso */}
               <div className="mt-4 flex items-center gap-1">
                 {ESTADOS.map((e, idx) => {
                   const actualIdx = ESTADOS.findIndex((x) => x.valor === pedido.estado);
@@ -209,14 +209,17 @@ export default function PedidoPage() {
             </div>
           )}
 
-          {/* Info del pedido */}
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-6">
             <h3 className="font-bold text-gray-700 mb-3">Detalles</h3>
             <div className="flex flex-col gap-2 text-sm">
               <div className="flex justify-between">
                 <span className="text-gray-500">Tipo</span>
-                <span className="font-bold">
-                  {pedido.tipo === 'mesa' ? `Mesa ${pedido.mesa_numero}` : `Take Away${pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''}`}
+                <span className="font-bold flex items-center gap-1">
+                  {pedido.tipo === 'mesa'
+                    ? `Mesa ${pedido.mesa_numero}`
+                    : pedido.tipo === 'delivery'
+                    ? (<><Truck size={14} /> Delivery{pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''}</>)
+                    : `Take Away${pedido.cliente_nombre ? ` — ${pedido.cliente_nombre}` : ''}`}
                 </span>
               </div>
               <div className="flex justify-between">
@@ -233,10 +236,35 @@ export default function PedidoPage() {
                   )}
                 </span>
               </div>
+              {pedido.tipo === 'delivery' && (
+                <>
+                  <div className="flex justify-between">
+                    <span className="text-gray-500">Dirección</span>
+                    <span className="font-bold text-right">{pedido.direccion_cliente}</span>
+                  </div>
+                  {pedido.entre_calles && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Entre calles</span>
+                      <span className="text-right">{pedido.entre_calles}</span>
+                    </div>
+                  )}
+                  {pedido.barrio && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Barrio</span>
+                      <span className="text-right">{pedido.barrio}</span>
+                    </div>
+                  )}
+                  {pedido.referencias_envio && (
+                    <div className="flex justify-between">
+                      <span className="text-gray-500">Referencias</span>
+                      <span className="text-right">{pedido.referencias_envio}</span>
+                    </div>
+                  )}
+                </>
+              )}
             </div>
           </div>
 
-          {/* Items */}
           <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 mb-6">
             <h3 className="font-bold text-gray-700 mb-3">Tu pedido</h3>
             <ul className="flex flex-col gap-2">
@@ -249,6 +277,18 @@ export default function PedidoPage() {
                 </li>
               ))}
             </ul>
+            {pedido.tipo === 'delivery' && (
+              <div className="border-t border-gray-100 mt-4 pt-3 flex justify-between text-sm text-gray-600">
+                <span>Subtotal</span>
+                <span>${pedido.total - pedido.costo_envio}</span>
+              </div>
+            )}
+            {pedido.tipo === 'delivery' && (
+              <div className="flex justify-between text-sm text-gray-600 mt-1">
+                <span>Envío</span>
+                <span>${pedido.costo_envio}</span>
+              </div>
+            )}
             <div className="border-t border-gray-100 mt-4 pt-4 flex justify-between items-center">
               <span className="font-bold text-gray-700">Total</span>
               <span className="text-2xl font-bold text-[#4A5D23]">${pedido.total}</span>

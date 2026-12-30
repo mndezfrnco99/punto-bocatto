@@ -18,6 +18,7 @@ type ProductoDB = {
   imagen: string | null;
   disponible: boolean;
   permite_takeaway: boolean;
+  permite_delivery: boolean;
 };
 
 const VaporIcon = ({ className = "" }: { className?: string }) => (
@@ -45,7 +46,6 @@ function MenuPageInner() {
   const productosFiltrados = productos.filter(p => p.categoria === categoriaActiva);
   const totalItems = items.reduce((acc, item) => acc + item.cantidad, 0);
 
-  // NUEVO: estado local abierto/cerrado
   const [estadoLocal, setEstadoLocal] = useState(getEstadoLocal());
   useEffect(() => {
     const intervalo = setInterval(() => setEstadoLocal(getEstadoLocal()), 60000);
@@ -116,21 +116,18 @@ function MenuPageInner() {
           </div>
         </header>
 
-        {/* Cartel de mesa detectada */}
         {mesaQr && (
           <div className="bg-[#c2185b] text-white text-center py-2 px-4 text-sm font-bold">
             📍 Estás pidiendo desde Mesa {mesaQr}
           </div>
         )}
 
-        {/* NUEVO: cartel de Cerrado */}
         {!estadoLocal.abierto && (
           <div className="bg-red-600 text-white text-center py-3 px-4 text-sm font-bold">
             🔒 Estamos cerrados. Podés ver el menú, pero los pedidos se habilitan en horario de atención (7:30 a 14hs • 17:30 a 23:30hs).
           </div>
         )}
 
-        {/* Categorías Sticky */}
         <div className="bg-white shadow-sm sticky top-[72px] z-40 border-b border-gray-200">
           <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto hide-scrollbar">
             {categorias.map((cat) => (
@@ -160,44 +157,62 @@ function MenuPageInner() {
             <p className="text-center text-gray-500 py-12">No hay productos disponibles en esta categoría.</p>
           ) : (
             <div className="flex flex-col gap-4">
-              {productosFiltrados.map((producto) => (
-                <div key={producto.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex gap-4 items-center">
-                  <img
-                    src={producto.imagen || ''}
-                    alt={producto.nombre}
-                    className="w-24 h-24 object-cover rounded-lg shadow-sm"
-                  />
-                  <div className="flex-grow">
-                    <h3 className="text-lg font-bold text-gray-900">{producto.nombre}</h3>
-                    <p className="text-sm text-gray-500 mb-2">{producto.descripcion}</p>
-                    <div className="flex justify-between items-center">
-                      <div className="flex items-center gap-2">
-                        <span className="text-xl font-bold text-[#4A5D23]">${producto.precio}</span>
-                        {!producto.permite_takeaway && (
-                          <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-1 rounded-full">
-                            Solo en el local
-                          </span>
-                        )}
+              {productosFiltrados.map((producto) => {
+                const sinTakeaway = !producto.permite_takeaway;
+                const sinDelivery = !producto.permite_delivery;
+                const soloLocal = sinTakeaway && sinDelivery;
+
+                return (
+                  <div key={producto.id} className="bg-white p-4 rounded-xl shadow-sm border border-gray-100 flex gap-4 items-center">
+                    <img
+                      src={producto.imagen || ''}
+                      alt={producto.nombre}
+                      className="w-24 h-24 object-cover rounded-lg shadow-sm"
+                    />
+                    <div className="flex-grow">
+                      <h3 className="text-lg font-bold text-gray-900">{producto.nombre}</h3>
+                      <p className="text-sm text-gray-500 mb-2">{producto.descripcion}</p>
+                      <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-xl font-bold text-[#4A5D23]">${producto.precio}</span>
+
+                          {soloLocal && (
+                            <span className="text-[10px] font-bold bg-red-100 text-red-700 px-2 py-1 rounded-full">
+                              Solo consumo en el local
+                            </span>
+                          )}
+                          {!soloLocal && sinTakeaway && (
+                            <span className="text-[10px] font-bold bg-gray-100 text-gray-700 px-2 py-1 rounded-full">
+                              No disponible para Take Away
+                            </span>
+                          )}
+                          {!soloLocal && sinDelivery && (
+                            <span className="text-[10px] font-bold bg-orange-100 text-orange-700 px-2 py-1 rounded-full">
+                              No disponible para Delivery
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          onClick={() => addItem({
+                            id: producto.id,
+                            nombre: producto.nombre,
+                            descripcion: producto.descripcion || '',
+                            precio: producto.precio,
+                            categoria: producto.categoria,
+                            imagen: producto.imagen || '',
+                            disponible: producto.disponible,
+                            permite_takeaway: producto.permite_takeaway,
+                            permite_delivery: producto.permite_delivery,
+                          })}
+                          className="bg-[#FDF6E3] text-[#4A5D23] border border-[#4A5D23] p-2 rounded-full hover:bg-[#4A5D23] hover:text-white transition-colors"
+                        >
+                          <Plus size={20} />
+                        </button>
                       </div>
-                      <button
-                        onClick={() => addItem({
-                          id: producto.id,
-                          nombre: producto.nombre,
-                          descripcion: producto.descripcion || '',
-                          precio: producto.precio,
-                          categoria: producto.categoria,
-                          imagen: producto.imagen || '',
-                          disponible: producto.disponible,
-                          permite_takeaway: producto.permite_takeaway,
-                        })}
-                        className="bg-[#FDF6E3] text-[#4A5D23] border border-[#4A5D23] p-2 rounded-full hover:bg-[#4A5D23] hover:text-white transition-colors"
-                      >
-                        <Plus size={20} />
-                      </button>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </main>
