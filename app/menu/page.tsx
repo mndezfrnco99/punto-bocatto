@@ -113,63 +113,66 @@ function MenuPageInner() {
       <div className="absolute inset-0 bg-[#FDF6E3]/85 pointer-events-none" />
 
       <div className="relative z-10">
-        <header className="bg-[#4A5D23] text-[#FDF6E3] py-3 md:py-4 px-4 sticky top-0 z-50 shadow-md">
-          <div className="max-w-7xl mx-auto grid grid-cols-3 items-center">
-            <Link href="/" className="flex items-center gap-2 hover:text-white transition-colors justify-start">
-              <ArrowLeft size={20} />
-              <span className="font-bold text-xs md:text-sm tracking-wider hidden md:block">VOLVER AL INICIO</span>
-            </Link>
-
-            <Link
-              href="/"
-              className="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-xl font-serif font-bold text-center leading-none hover:text-white transition-colors"
-            >
-              <span className="text-center leading-none">
-                PUNTO<br />BOCATTO
-              </span>
-              <VaporIcon className="h-8 w-4 md:h-10 md:w-5 text-[#FDF6E3]" />
-            </Link>
-
-            <div className="flex justify-end">
-              <Link href="/carrito" className="relative hover:text-white transition-colors">
-                <ShoppingBag size={24} />
-                {totalItems > 0 && (
-                  <span className="absolute -top-2 -right-2 bg-[#c2185b] text-white text-xs font-bold h-5 w-5 rounded-full flex items-center justify-center">
-                    {totalItems}
-                  </span>
-                )}
+        {/* Header + carteles + categorías juntos en un solo sticky */}
+        <div className="sticky top-0 z-50">
+          <header className="bg-[#4A5D23] text-[#FDF6E3] py-3 md:py-4 px-4 shadow-md">
+            <div className="max-w-7xl mx-auto grid grid-cols-3 items-center">
+              <Link href="/" className="flex items-center gap-2 hover:text-white transition-colors justify-start">
+                <ArrowLeft size={20} />
+                <span className="font-bold text-xs md:text-sm tracking-wider hidden md:block">VOLVER AL INICIO</span>
               </Link>
-            </div>
-          </div>
-        </header>
 
-        {mesaQr && (
-          <div className="bg-[#c2185b] text-white text-center py-2 px-4 text-sm font-bold">
-            📍 Estás pidiendo desde Mesa {mesaQr}
-          </div>
-        )}
-
-        {!estadoLocal.abierto && (
-          <div className="bg-red-600 text-white text-center py-3 px-4 text-sm font-bold">
-            🔒 Estamos cerrados. Podés ver el menú, pero los pedidos se habilitan en horario de atención (7:30 a 14hs • 17:30 a 23:30hs).
-          </div>
-        )}
-
-        <div className="bg-white shadow-sm sticky top-[72px] z-40 border-b border-gray-200">
-          <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto hide-scrollbar">
-            {categorias.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setCategoriaActiva(cat)}
-                className={`px-6 py-4 text-sm font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${
-                  categoriaActiva === cat
-                    ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
-                    : 'text-gray-500 hover:text-[#4A5D23]'
-                }`}
+              <Link
+                href="/"
+                className="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-xl font-serif font-bold text-center leading-none hover:text-white transition-colors"
               >
-                {cat}
-              </button>
-            ))}
+                <span className="text-center leading-none">
+                  PUNTO<br />BOCATTO
+                </span>
+                <VaporIcon className="h-8 w-4 md:h-10 md:w-5 text-[#FDF6E3]" />
+              </Link>
+
+              <div className="flex justify-end">
+                <Link href="/carrito" className="relative hover:text-white transition-colors">
+                  <ShoppingBag size={24} />
+                  {totalItems > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-[#c2185b] text-white text-xs font-bold h-5 w-5 rounded-full flex items-center justify-center">
+                      {totalItems}
+                    </span>
+                  )}
+                </Link>
+              </div>
+            </div>
+          </header>
+
+          {mesaQr && (
+            <div className="bg-[#c2185b] text-white text-center py-2 px-4 text-sm font-bold">
+              📍 Estás pidiendo desde Mesa {mesaQr}
+            </div>
+          )}
+
+          {!estadoLocal.abierto && (
+            <div className="bg-red-600 text-white text-center py-3 px-4 text-sm font-bold">
+              🔒 Estamos cerrados. Podés ver el menú, pero los pedidos se habilitan en horario de atención (7:30 a 14hs • 17:30 a 23:30hs).
+            </div>
+          )}
+
+          <div className="bg-white shadow-sm border-b border-gray-200">
+            <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto hide-scrollbar">
+              {categorias.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setCategoriaActiva(cat)}
+                  className={`px-6 py-4 text-sm font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${
+                    categoriaActiva === cat
+                      ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
+                      : 'text-gray-500 hover:text-[#4A5D23]'
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
           </div>
         </div>
 
