@@ -171,7 +171,7 @@ export default function AdminReservasPage() {
   }, []);
 
   useEffect(() => {
-    const intervalo = setInterval(() => cargarReservas(true), 15000);
+    const intervalo = setInterval(() => cargarReservas(true), 60000);
     return () => clearInterval(intervalo);
   }, []);
 
@@ -307,7 +307,7 @@ export default function AdminReservasPage() {
       </div>
 
       <p className="text-xs text-gray-500 mb-4 flex items-center gap-1">
-        <RefreshCw size={12} /> Actualizando automáticamente cada 15 segundos
+        <RefreshCw size={12} /> Actualizando automáticamente cada 1 minuto
       </p>
 
       <div className="flex gap-2 mb-4 flex-wrap items-center">

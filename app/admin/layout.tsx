@@ -139,53 +139,53 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       </header>
 
       <nav className="bg-white border-b border-gray-200 shadow-sm print:hidden">
-        <div className="max-w-5xl mx-auto px-4 flex gap-2 overflow-x-auto">
+        <div className="max-w-5xl mx-auto px-4 py-3 flex justify-center gap-2 overflow-x-auto hide-scrollbar">
           <Link
             href="/admin/productos"
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-colors whitespace-nowrap ${
               pathname === '/admin/productos'
-                ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
-                : 'text-gray-500 hover:text-[#4A5D23]'
+                ? 'bg-[#4A5D23] text-[#FDF6E3] shadow-sm'
+                : 'bg-transparent text-gray-500 hover:bg-[#4A5D23]/10 hover:text-[#4A5D23]'
             }`}
           >
             <Package size={16} /> Productos
           </Link>
           <Link
             href="/admin/pedidos"
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-colors whitespace-nowrap ${
               pathname === '/admin/pedidos'
-                ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
-                : 'text-gray-500 hover:text-[#4A5D23]'
+                ? 'bg-[#4A5D23] text-[#FDF6E3] shadow-sm'
+                : 'bg-transparent text-gray-500 hover:bg-[#4A5D23]/10 hover:text-[#4A5D23]'
             }`}
           >
             <ClipboardList size={16} /> Pedidos
           </Link>
           <Link
             href="/admin/reservas"
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-colors whitespace-nowrap ${
               pathname === '/admin/reservas'
-                ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
-                : 'text-gray-500 hover:text-[#4A5D23]'
+                ? 'bg-[#4A5D23] text-[#FDF6E3] shadow-sm'
+                : 'bg-transparent text-gray-500 hover:bg-[#4A5D23]/10 hover:text-[#4A5D23]'
             }`}
           >
             <CalendarDays size={16} /> Reservas
           </Link>
           <Link
             href="/admin/descuentos"
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-colors whitespace-nowrap ${
               pathname === '/admin/descuentos'
-                ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
-                : 'text-gray-500 hover:text-[#4A5D23]'
+                ? 'bg-[#4A5D23] text-[#FDF6E3] shadow-sm'
+                : 'bg-transparent text-gray-500 hover:bg-[#4A5D23]/10 hover:text-[#4A5D23]'
             }`}
           >
             <Percent size={16} /> Descuentos
           </Link>
           <Link
             href="/admin/qr"
-            className={`flex items-center gap-2 px-4 py-3 text-sm font-bold transition-colors whitespace-nowrap ${
+            className={`flex items-center gap-2 px-5 py-2 rounded-full text-sm font-bold transition-colors whitespace-nowrap ${
               pathname === '/admin/qr'
-                ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
-                : 'text-gray-500 hover:text-[#4A5D23]'
+                ? 'bg-[#4A5D23] text-[#FDF6E3] shadow-sm'
+                : 'bg-transparent text-gray-500 hover:bg-[#4A5D23]/10 hover:text-[#4A5D23]'
             }`}
           >
             <QrCode size={16} /> QR
