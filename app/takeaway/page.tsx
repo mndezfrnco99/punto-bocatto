@@ -56,7 +56,7 @@ export default function TakeawayPage() {
               </div>
               <h3 className="font-bold mb-2">Finalizá como Take Away</h3>
               <p className="text-sm text-gray-600">
-                En el carrito, tocá "Finalizar Pedido", elegí Take Away y pagá online con MercadoPago.
+                En el carrito, tocá "Finalizar Pedido", elegí Take Away y pagá online con Mercado Pago.
               </p>
             </div>
 

@@ -15,7 +15,7 @@ export default function WhatsappFloatButton() {
   // No mostrar en el panel de admin
   if (pathname.startsWith('/admin')) return null;
 
-  const url = 'https://wa.me/5493437414309?text=' + encodeURIComponent('Hola Punto Bocatto, quería hacer una consulta.');
+  const url = 'https://wa.me/5493437414309?text=' + encodeURIComponent('¡Hola Punto Bocatto! quería hacer una consulta:');
 
   return (
     <a

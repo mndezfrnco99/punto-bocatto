@@ -126,6 +126,35 @@ export default function Home() {
     el.scrollBy({ left: dir === 'der' ? desplazamiento : -desplazamiento, behavior: 'smooth' });
   };
 
+  // --- Carrusel del Hero ---
+  const HERO_IMAGES = [
+    "https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=2047&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1501339847302-ac426a4a7cbb?q=80&w=2047&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1442512595331-e89e73853f31?q=80&w=2047&auto=format&fit=crop",
+    "https://images.unsplash.com/photo-1559925393-8be0ec4767c8?q=80&w=2047&auto=format&fit=crop",
+  ];
+
+  const [heroIdx, setHeroIdx] = useState(0);
+  const [heroAnimando, setHeroAnimando] = useState(true);
+
+  useEffect(() => {
+    const i = setInterval(() => {
+      setHeroAnimando(true);
+      setHeroIdx((prev) => prev + 1);
+    }, 6000);
+    return () => clearInterval(i);
+  }, []);
+
+  useEffect(() => {
+    if (heroIdx === HERO_IMAGES.length) {
+      const t = setTimeout(() => {
+        setHeroAnimando(false);
+        setHeroIdx(0);
+      }, 900);
+      return () => clearTimeout(t);
+    }
+  }, [heroIdx, HERO_IMAGES.length]);
+
   return (
     <div className="min-h-screen bg-[#FDF6E3] font-sans text-gray-800 flex flex-col">
 
@@ -153,11 +182,10 @@ export default function Home() {
               <span className="truncate">Todos los días de 7:30 a 14hs • 17:30 a 23:30hs</span>
             </div>
             <div className="flex items-center justify-end gap-3">
-              <span className="cursor-pointer hover:text-white font-semibold">ES</span>
               <a href="https://www.instagram.com/punto.bocatto" target="_blank" rel="noopener noreferrer">
                 <InstagramIcon size={14} className="cursor-pointer hover:text-white transition-colors" />
               </a>
-              <a href="https://wa.me/5493437414309" target="_blank" rel="noopener noreferrer">
+              <a href={`https://wa.me/5493437414309?text=${encodeURIComponent('¡Hola Punto Bocatto! quería hacer una consulta:')}`} target="_blank" rel="noopener noreferrer">
                 <WhatsappIcon size={14} className="cursor-pointer hover:text-white transition-colors" />
               </a>
             </div>
@@ -210,13 +238,27 @@ export default function Home() {
 
       {/* --- SECCIÓN PORTADA (Hero) --- */}
       <main className="flex-grow">
-        <section className="relative w-full h-[75vh] min-h-[600px] flex items-center">
-          <div
-            className="absolute inset-0 w-full h-full bg-cover bg-center"
-            style={{
-              backgroundImage: "url('https://images.unsplash.com/photo-1554118811-1e0d58224f24?q=80&w=2047&auto=format&fit=crop')",
-            }}
-          >
+        <section className="relative w-full h-[75vh] min-h-[600px] flex items-center overflow-hidden">
+          <div className="absolute inset-0 w-full h-full overflow-hidden">
+            <div
+              className="flex h-full w-full"
+              style={{
+                width: `${(HERO_IMAGES.length + 1) * 100}%`,
+                transform: `translateX(-${heroIdx * (100 / (HERO_IMAGES.length + 1))}%)`,
+                transition: heroAnimando ? 'transform 900ms ease-in-out' : 'none',
+              }}
+            >
+              {[...HERO_IMAGES, HERO_IMAGES[0]].map((url, i) => (
+                <div
+                  key={i}
+                  className="h-full bg-cover bg-center"
+                  style={{
+                    width: `${100 / (HERO_IMAGES.length + 1)}%`,
+                    backgroundImage: `url('${url}')`,
+                  }}
+                />
+              ))}
+            </div>
             <div className="absolute inset-0 bg-black/50"></div>
           </div>
 
@@ -246,8 +288,13 @@ export default function Home() {
 
         {/* --- SECCIÓN OFERTAS POR TIEMPO LIMITADO --- */}
         {ofertasActivas.length > 0 && (
-          <section className="bg-[#FDF6E3] py-10 px-4 border-b border-[#4A5D23]/10">
-            <div className="max-w-7xl mx-auto">
+          <section className="relative py-10 px-4 border-b border-[#4A5D23]/10 overflow-hidden">
+            {/* Fondo con pattern + overlay crema */}
+            <div className="absolute inset-0 bg-[#FDF6E3]" />
+            <div className="absolute inset-0 bg-[url('/pattern-ofertas.jpeg')] bg-repeat bg-[length:420px_420px]" />
+            <div className="absolute inset-0 bg-[#FDF6E3]/55" />
+
+            <div className="relative z-10 max-w-7xl mx-auto">
               <div className="flex items-center gap-2 mb-6">
                 <Flame size={24} className="text-[#c2185b]" />
                 <h2 className="text-2xl md:text-3xl font-serif font-bold text-[#4A5D23]">
@@ -256,7 +303,6 @@ export default function Home() {
               </div>
 
               <div className="relative">
-                {/* Flecha izquierda */}
                 {puedeIzq && (
                   <button
                     onClick={() => scrollCarrusel('izq')}
@@ -267,7 +313,6 @@ export default function Home() {
                   </button>
                 )}
 
-                {/* Flecha derecha */}
                 {puedeDer && (
                   <button
                     onClick={() => scrollCarrusel('der')}
@@ -337,13 +382,13 @@ export default function Home() {
           </section>
         )}
 
-        {/* --- MOSAICO DE 5 CUADROS --- */}
-        <section className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-0">
+        {/* --- MOSAICO DE 6 CUADROS --- */}
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-0">
 
-          <Link href="/menu" className="group relative h-80 overflow-hidden block">
+          <Link href="/menu" className="group relative h-72 md:h-[340px] overflow-hidden block">
             <div
               className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
-              style={{ backgroundImage: "url('https://images.unsplash.com/photo-1497935586351-b67a49e012bf?q=80&w=1000&auto=format&fit=crop')" }}
+              style={{ backgroundImage: "url('/carta-bg.jpg')" }}
             ></div>
             <div className="absolute inset-0 bg-[#4A5D23]/70 group-hover:bg-[#4A5D23]/80 transition-colors"></div>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
@@ -353,23 +398,23 @@ export default function Home() {
             </div>
           </Link>
 
-          <Link href="/qr" className="group relative h-80 overflow-hidden block">
+          <Link href="/qr" className="group relative h-72 md:h-[340px] overflow-hidden block">
             <div
               className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
-              style={{ backgroundImage: "url('https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?q=80&w=1000&auto=format&fit=crop')" }}
+              style={{ backgroundImage: "url('/qr-bg.jpg')" }}
             ></div>
-            <div className="absolute inset-0 bg-[#c2185b]/70 group-hover:bg-[#c2185b]/80 transition-colors"></div>
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
-              <span className="text-xs font-bold tracking-widest uppercase mb-2 text-white">Rápido y Fácil</span>
+            <div className="absolute inset-0 bg-[#d8c7a8]/85 group-hover:bg-[#d8c7a8]/90 transition-colors"></div>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-[#3a4a1b] p-6 text-center">
+              <span className="text-xs font-bold tracking-widest uppercase mb-2 text-[#c2185b]">Rápido y Fácil</span>
               <h3 className="text-3xl font-serif font-bold mb-4">Pedí desde tu mesa</h3>
-              <span className="border border-white px-6 py-2 text-sm font-bold uppercase tracking-wider group-hover:bg-white group-hover:text-[#c2185b] transition-colors">Escanear QR</span>
+              <span className="border border-[#3a4a1b] px-6 py-2 text-sm font-bold uppercase tracking-wider group-hover:bg-[#3a4a1b] group-hover:text-[#FDF6E3] transition-colors">Escanear QR</span>
             </div>
           </Link>
 
-          <Link href="/takeaway" className="group relative h-80 overflow-hidden block">
+          <Link href="/takeaway" className="group relative h-72 md:h-[340px] overflow-hidden block">
             <div
-              className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
-              style={{ backgroundImage: "url('https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?q=80&w=1000&auto=format&fit=crop')" }}
+              className="absolute inset-0 bg-cover bg-[position:center_70%] transition-transform duration-700 group-hover:scale-110"
+              style={{ backgroundImage: "url('/publictakeaway-bg.png')" }}
             ></div>
             <div className="absolute inset-0 bg-[#4A5D23]/70 group-hover:bg-[#4A5D23]/80 transition-colors"></div>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
@@ -379,10 +424,10 @@ export default function Home() {
             </div>
           </Link>
 
-          <Link href="/reservas" className="group relative h-80 overflow-hidden block">
+          <Link href="/reservas" className="group relative h-72 md:h-[340px] overflow-hidden block">
             <div
               className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
-              style={{ backgroundImage: "url('https://images.unsplash.com/photo-1414235077428-338989a2e8c0?q=80&w=1000&auto=format&fit=crop')" }}
+              style={{ backgroundImage: "url('/reservas-bg.jpg')" }}
             ></div>
             <div className="absolute inset-0 bg-gray-900/70 group-hover:bg-gray-900/80 transition-colors"></div>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
@@ -392,7 +437,20 @@ export default function Home() {
             </div>
           </Link>
 
-          <Link href="/nosotros" className="group relative h-80 overflow-hidden block">
+          <Link href="/delivery" className="group relative h-72 md:h-[340px] overflow-hidden block">
+            <div
+              className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
+              style={{ backgroundImage: "url('/delivery-bg.jpg')" }}
+            ></div>
+            <div className="absolute inset-0 bg-[#c2185b]/70 group-hover:bg-[#c2185b]/80 transition-colors"></div>
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-white p-6 text-center">
+              <span className="text-xs font-bold tracking-widest uppercase mb-2 text-white">Te lo llevamos</span>
+              <h3 className="text-3xl font-serif font-bold mb-4">Delivery</h3>
+              <span className="border border-white px-6 py-2 text-sm font-bold uppercase tracking-wider group-hover:bg-white group-hover:text-[#c2185b] transition-colors">Cómo Funciona</span>
+            </div>
+          </Link>
+
+          <Link href="/nosotros" className="group relative h-72 md:h-[340px] overflow-hidden block">
             <div
               className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
               style={{ backgroundImage: "url('https://images.unsplash.com/photo-1559925393-8be0ec4767c8?q=80&w=1000&auto=format&fit=crop')" }}
@@ -409,16 +467,26 @@ export default function Home() {
       </main>
 
       {/* --- FOOTER --- */}
-      <footer className="bg-[#1a1a1a] text-gray-300 py-12">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <footer className="relative text-gray-300 py-12 overflow-hidden">
+        <div
+          className="absolute inset-0 bg-cover bg-top"
+          style={{ backgroundImage: "url('/footer-bg.jpg')" }}
+        />
+        <div className="absolute inset-0 bg-[#1a1a1a]/80" />
+
+        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-center">
 
-            <div className="text-center md:text-left">
-              <h4 className="text-2xl font-serif font-bold text-[#FDF6E3] mb-2">PUNTO BOCATTO</h4>
-              <p className="text-sm text-gray-400">Un punto de encuentro para disfrutar algo rico.</p>
+            <div className="text-center md:text-left flex flex-col items-center md:items-start">
+              <img
+                src="/logo-pb.png"
+                alt="Punto Bocatto"
+                className="h-32 w-auto mb-3 brightness-0 invert opacity-80"
+              />
+              <p className="text-sm text-gray-300">Un punto de encuentro para disfrutar algo rico</p>
             </div>
 
-            <div className="flex flex-col items-center gap-2 text-sm text-gray-400 text-center">
+            <div className="flex flex-col items-center gap-2 text-sm text-gray-300 text-center">
               <p className="flex items-center gap-2"><MapPin size={16} /> San Martín y Urquiza</p>
               <p className="flex items-center gap-2"><Clock size={16} /> 7:30 a 14hs • 17:30 a 23:30hs</p>
             </div>
@@ -427,14 +495,14 @@ export default function Home() {
               <a href="https://www.instagram.com/punto.bocatto" target="_blank" rel="noopener noreferrer" className="bg-[#c2185b] p-3 rounded-full text-white hover:bg-[#a0144a] transition-colors">
                 <InstagramIcon size={20} />
               </a>
-              <a href="https://wa.me/5493437414309" target="_blank" rel="noopener noreferrer" className="bg-[#25D366] p-3 rounded-full text-white hover:bg-[#1ebe5a] transition-colors">
+              <a href={`https://wa.me/5493437414309?text=${encodeURIComponent('¡Hola Punto Bocatto! quería hacer una consulta:')}`} target="_blank" rel="noopener noreferrer" className="bg-[#25D366] p-3 rounded-full text-white hover:bg-[#1ebe5a] transition-colors">
                 <WhatsappIcon size={20} />
               </a>
             </div>
 
           </div>
 
-          <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-gray-800 text-center text-xs text-gray-500">
+          <div className="max-w-7xl mx-auto mt-12 pt-8 border-t border-gray-700/60 text-center text-xs text-gray-400">
             © {new Date().getFullYear()} Punto Bocatto. Todos los derechos reservados.
           </div>
         </div>

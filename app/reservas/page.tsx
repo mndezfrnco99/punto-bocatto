@@ -390,7 +390,7 @@ export default function ReservasPage() {
                 type="text"
                 value={nombre}
                 onChange={(e) => setNombre(e.target.value)}
-                placeholder="Ej: Franco Méndez"
+                placeholder="Ej: Lucas Martínez"
                 className="w-full p-3 border border-gray-300 rounded-lg text-gray-900 focus:outline-none focus:ring-2 focus:ring-[#4A5D23]"
                 required
               />
