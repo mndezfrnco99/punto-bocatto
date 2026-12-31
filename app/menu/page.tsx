@@ -158,15 +158,15 @@ function MenuPageInner() {
           )}
 
           <div className="bg-white shadow-sm border-b border-gray-200">
-            <div className="max-w-7xl mx-auto px-4 flex overflow-x-auto hide-scrollbar">
+            <div className="max-w-7xl mx-auto px-4 py-3 flex justify-center gap-2 overflow-x-auto hide-scrollbar">
               {categorias.map((cat) => (
                 <button
                   key={cat}
                   onClick={() => setCategoriaActiva(cat)}
-                  className={`px-6 py-4 text-sm font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${
+                  className={`px-5 py-2 rounded-full text-sm font-bold uppercase tracking-wider whitespace-nowrap transition-colors ${
                     categoriaActiva === cat
-                      ? 'text-[#4A5D23] border-b-2 border-[#4A5D23]'
-                      : 'text-gray-500 hover:text-[#4A5D23]'
+                      ? 'bg-[#4A5D23] text-[#FDF6E3] shadow-sm'
+                      : 'bg-transparent text-gray-500 hover:bg-[#4A5D23]/10 hover:text-[#4A5D23]'
                   }`}
                 >
                   {cat}
@@ -176,11 +176,7 @@ function MenuPageInner() {
           </div>
         </div>
 
-        <main className="max-w-3xl mx-auto px-4 py-8">
-          <h2 className="text-3xl font-serif font-bold text-[#4A5D23] mb-6 border-b-[5px] border-[#4A5D23] pb-2">
-            {categoriaActiva}
-          </h2>
-
+        <main className="max-w-3xl mx-auto px-4 pt-6 pb-8">
           {cargando ? (
             <p className="text-center text-gray-500 py-12">Cargando productos...</p>
           ) : productosFiltrados.length === 0 ? (
