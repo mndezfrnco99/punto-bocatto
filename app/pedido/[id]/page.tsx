@@ -93,7 +93,7 @@ export default function PedidoPage() {
 
     const intervalo = setInterval(() => {
       cargarPedido(true);
-    }, 5000);
+    }, 60000);
 
     return () => clearInterval(intervalo);
   }, [pedidoId, pedido, cargarPedido]);
@@ -306,7 +306,7 @@ export default function PedidoPage() {
 
           {!esCancelado && (
             <p className="text-xs text-gray-800 text-center mt-6">
-              Esta página se actualiza automáticamente cada 5 segundos.
+              Esta página se actualiza automáticamente cada 1 minuto.
               {pedido.estado === 'entregado' && (
                 <>
                   <br />

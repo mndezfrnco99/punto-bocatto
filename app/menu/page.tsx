@@ -122,10 +122,12 @@ function MenuPageInner() {
 
             <Link
               href="/"
-              className="flex items-center justify-center gap-1.5 md:gap-2 text-lg md:text-2xl font-serif font-bold text-center hover:text-white transition-colors"
+              className="flex items-center justify-center gap-1.5 md:gap-2 text-base md:text-xl font-serif font-bold text-center leading-none hover:text-white transition-colors"
             >
-              <span>PUNTO BOCATTO</span>
-              <VaporIcon className="h-12 w-7 md:h-10 md:w-5 text-[#FDF6E3]" />
+              <span className="text-center leading-none">
+                PUNTO<br />BOCATTO
+              </span>
+              <VaporIcon className="h-8 w-4 md:h-10 md:w-5 text-[#FDF6E3]" />
             </Link>
 
             <div className="flex justify-end">

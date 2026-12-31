@@ -38,7 +38,7 @@ export default function PedidoActivoBanner() {
     };
 
     fetchEstado();
-    const intervalo = setInterval(fetchEstado, 8000);
+    const intervalo = setInterval(fetchEstado, 60000);
     return () => clearInterval(intervalo);
   }, [ultimoPedidoId, setUltimoPedidoId]);
 
